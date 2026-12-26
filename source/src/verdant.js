@@ -2,6 +2,8 @@
 // Progress is kept as named flags (all starting with "v.") that are shared with everyone on the crew.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { polish, wind } from './fx.js';
+import { shadeMap, groundMaterial, makeGrass } from './terrain.js';
 
 export const LIFT = [17, 0], GROUND = -9;
 const HEART = [125, 0], CLIFF = [105, -98], LAKE = [92, 92], RUINS = [192, -42], GROVE = [208, 78], CENTRE = [100, 0], EDGE = 172;
@@ -33,7 +35,7 @@ export function makeVerdant(low) {
   const solid = (x, y, z, w, h, d) => { const c = { x0: x - w / 2, x1: x + w / 2, y0: y, y1: y + h, z0: z - d / 2, z1: z + d / 2, on: true }; solids.push(c); return c; };
 
   // ---- materials and tiny modelling kit
-  const bodyM = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), glowM = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const bodyM = polish(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { rim: '#8fe0ff', k: 0.5, sway: 0.0022 }), glowM = polish(new THREE.MeshBasicMaterial({ vertexColors: true }), { sway: 0.0022 });
   const paint = (g, c, k = 1, at = [0, 0, 0], rot, sc) => {
     g = g.index ? g.toNonIndexed() : g; if (sc) g.scale(...sc); if (rot) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot))); g.translate(...at); g.computeVertexNormals(); g.deleteAttribute('uv');
     const n = g.attributes.position.count, C = new Float32Array(n * 3), q = new THREE.Color(c); for (let i = 0; i < n; i += 3) { const v = k * (0.92 + 0.16 * hash(i, 3)); for (let j = 0; j < 3; j++) C.set([q.r * v, q.g * v, q.b * v], (i + j) * 3); }
@@ -86,7 +88,13 @@ export function makeVerdant(low) {
   const beam = (x, y, z, c, r = 0.8) => { const m = new THREE.Mesh(cyl(r, r, 150, 10).translate(0, 75, 0), beamM(c)); m.geometry = new THREE.CylinderGeometry(r, r, 150, 10, 1, true).translate(0, 75, 0); m.position.set(x, y, z); group.add(m); return m; };
   stones.forEach((s) => { s.beam = beam(s.x, s.y + 2, s.z, s.c); });
   // glow seeds around the lake
-  const water = new THREE.Mesh(new THREE.CircleGeometry(38, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1f9fb0', transparent: true, opacity: 0.55, depthWrite: false })); water.position.set(LAKE[0], WATER, LAKE[1]); group.add(water); lamp(LAKE[0], LAKE[1], '#38e0d0', 34, 0.9);
+  const waterM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: wind }, vertexShader: 'varying vec3 w;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
+    fragmentShader: `varying vec3 w;uniform float t;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      void main(){vec2 p=w.xz;float a=n(p*.7+vec2(t*.3,t*.18)),b=n(p*1.3-vec2(t*.22,-t*.3));vec3 m=normalize(vec3((a-.5)*.5,1.,(b-.5)*.5)),v=normalize(cameraPosition-w),r=reflect(-v,m);float f=pow(1.-max(dot(v,m),0.),3.);vec3 c=mix(vec3(.02,.26,.32),vec3(.10,.24,.42),f);float k=max(dot(r,normalize(vec3(-.35,.5,-.45))),0.);c+=pow(k,60.)*vec3(1.1,1.,1.2)+pow(k,8.)*vec3(.06,.1,.18);c+=smoothstep(.06,.0,abs(a-b))*vec3(.10,.32,.30)*.6;gl_FragColor=vec4(c,.62+f*.3);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }` });
+  const water = new THREE.Mesh(new THREE.CircleGeometry(38, 40).rotateX(-Math.PI / 2), waterM); water.position.set(LAKE[0], WATER, LAKE[1]); group.add(water); lamp(LAKE[0], LAKE[1], '#38e0d0', 34, 0.9);
   const seeds = [0, 1, 2, 3, 4].map((i) => { const a = i * 1.257 + 0.5, d = [24, 17, 30, 20, 27][i], x = LAKE[0] + Math.cos(a) * d, z = LAKE[1] + Math.sin(a) * d, y = Math.max(WATER, height(x, z)) + 0.7; const o = prop([], [paint(ball(0.26, 1), '#c8ff7a', 1.7), paint(cone(0.1, 0.5, 4), '#7dffc8', 1.4, [0, 0.4, 0])], x, y, z); return { o, x, y, z }; });
   for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.2, d = 13 + (i % 4) * 5, x = LAKE[0] + Math.cos(a) * d, z = LAKE[1] + Math.sin(a) * d; prop([paint(cyl(1.5, 1.4, 0.12, 9), '#2f9a7f')], i % 2 ? [paint(cone(0.35, 0.5, 6), '#ffa8e8', 1.3, [0.4, 0.3, 0])] : [], x, WATER + 0.02, z); }
   // ruins and their four pillars
@@ -122,15 +130,17 @@ export function makeVerdant(low) {
   const WALK = [[104, 24], [122, 36], [141, 47], [160, 52], [176, 55], [189, 62], [196.5, 69.5]];
   const walker = prop([paint(cyl(0.4, 0.7, 3, 6), '#7a68a8', 1, [0, 1.6, 0]), paint(ball(1.5), '#8f6fe0', 1, [0, 3.7, 0], null, [1, 0.75, 1]), paint(ball(0.9), '#a98bf0', 1, [0.9, 3.2, 0.3], null, [1, 0.7, 1]), ...[0, 1, 2, 3, 4].map((i) => paint(cone(0.2, 1.2, 4), '#6a5898', 1, [Math.cos(i * 1.257) * 0.6, 0.35, Math.sin(i * 1.257) * 0.6], [Math.sin(i * 1.257) * 0.9, 0, -Math.cos(i * 1.257) * 0.9]))], [paint(ball(0.12), '#fff3a8', 1.7, [-0.2, 2.1, -0.52]), paint(ball(0.12), '#fff3a8', 1.7, [0.2, 2.1, -0.52])], WALK[0][0], height(...WALK[0]), WALK[0][1]);
 
+  let turf;
   // ---- ground, coloured by height, moonlight and every glowing thing nearby
-  { const P = [], C = [], v = (i, j) => [X0 + i * CELL, H[j * NX + i], Z0 + j * CELL], n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), moon = new THREE.Vector3(-0.35, 0.8, -0.45).normalize();
+  { const pic = new Uint8Array(NX * NZ * 4), P = [], C = [], v = (i, j) => [X0 + i * CELL, H[j * NX + i], Z0 + j * CELL], n = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), moon = new THREE.Vector3(-0.35, 0.8, -0.45).normalize();
     const grass = new THREE.Color('#2c6f74'), moss2 = new THREE.Color('#3a5c94'), cliff = new THREE.Color('#6a5f9c'), sand = new THREE.Color('#6d8fae'), path = new THREE.Color('#6f6fae'), q = new THREE.Color();
     for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) for (const t of [[[i, j], [i, j + 1], [i + 1, j]], [[i + 1, j], [i, j + 1], [i + 1, j + 1]]]) {
       const [a, b, c] = t.map((p) => v(...p)); n.crossVectors(e1.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]), e2.set(c[0] - a[0], c[1] - a[1], c[2] - a[2])).normalize(); const x = (a[0] + b[0] + c[0]) / 3, y = (a[1] + b[1] + c[1]) / 3, z = (a[2] + b[2] + c[2]) / 3;
       q.copy(grass).lerp(moss2, noise(x / 11, z / 11)); if (y < WATER + 0.6) q.copy(sand); else if (nearPath(x, z, 3)) q.lerp(path, 0.55); if (n.y < 0.72) q.copy(cliff); const l = (0.42 + 0.75 * Math.max(0, n.dot(moon))) * (0.9 + hash(i, j) * 0.2);
       let r = q.r * l, g = q.g * l, bl = q.b * l; for (const [lx, lz, lc, reach, k] of lamps) { const d = Math.abs(lx - x) > reach || Math.abs(lz - z) > reach ? 9e9 : Math.hypot(lx - x, lz - z); if (d < reach) { const f = (1 - d / reach) ** 2 * k * 0.55; r += lc.r * f * (0.35 + q.r); g += lc.g * f * (0.35 + q.g); bl += lc.b * f * (0.35 + q.b); } }
+      if (t[0][0] === i) { const o = (j * NX + i) * 4; [r, g, bl].forEach((e, k) => { pic[o + k] = Math.min(255, Math.sqrt(e) * 255); }); pic[o + 3] = n.y < 0.8 || y < WATER + 0.7 || Math.hypot(x, z) < 21 || far(x, z, LIFT) < 5 ? 0 : 255 * (nearPath(x, z, 3) || far(x, z, RUINS) < 13 ? 0.12 : 0.95); }
       P.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) C.push(r, g, bl); }
-    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); group.add(new THREE.Mesh(G, new THREE.MeshBasicMaterial({ vertexColors: true }))); }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const w = (NX - 1) * CELL, d = (NZ - 1) * CELL, shades = [...trees.map(([x, z, s]) => [x, z, 5 * s, 0.7]), ...palms.map(([x, z, s]) => [x, z, 3.2 * s]), ...shrooms.map(([x, z, s]) => [x, z, 2.4 * s, 0.5]), ...rocks.map(([x, z, s]) => [x, z, 2 * s]), [...HEART, 22, 0.75]]; group.add(new THREE.Mesh(G, groundMaterial('grass', shadeMap(low, shades, X0, Z0, w, d), X0, Z0, w, d))); turf = makeGrass('grass', low, H, pic, NX, NZ, X0, Z0, CELL); group.add(turf); }
 
   // ---- sky and fireflies
   const skyM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, wake: { value: 0 } }, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
@@ -151,14 +161,15 @@ export function makeVerdant(low) {
 
   let glow = 0.75;
   return {
-    group, height, solids, bouncers, WALK, walker, stones, seeds, pillars, NOTES, moss, HEART, hy, GROVE, gy, RUINS, WATER, LAKE,
+    group, height, solids, bouncers, keep: [[...HEART, 22], [...LAKE, 32], [...RUINS, 21], [...GROVE, 27], [...CLIFF, 42], [29, -7, 10], ...WALK.map((p) => [...p, 5])], sites: [['The Heart Tree', ...HEART, 22], ['Singing Cliffs', ...CLIFF, 47], ['Glass Lagoon', ...LAKE, 33], ['Old Ruins', ...RUINS, 21]], WALK, walker, stones, seeds, pillars, NOTES, moss, HEART, hy, GROVE, gy, RUINS, WATER, LAKE,
     inBounds: (x, z) => far(x, z, CENTRE) < EDGE + 6,
     region: (x, z) => (far(x, z, GROVE) < 13 ? 'The place that is not on the map' : far(x, z, HEART) < 32 ? 'The Heart Tree' : far(x, z, CLIFF) < 46 ? 'Singing Cliffs' : far(x, z, LAKE) < 42 ? 'Glass Lagoon' : far(x, z, RUINS) < 26 ? 'Old Ruins' : far(x, z, [0, 0]) < 50 ? 'Landing Site' : 'Verdant Hollow'),
     placeWalker(i) { const [x, z] = WALK[i]; walker.position.set(x, height(x, z) - 0.05, z); },
-    update(dt, T, has, eye, outside, px) {
+    update(dt, T, has, eye, outside, px, P) {
+      turf.visible = outside; turf.update(P, ['#16324f', 0.0135]);
       skyM.uniforms.t.value = flyM.uniforms.t.value = T; skyM.uniforms.wake.value += ((has('v.heart') ? 1 : 0) - skyM.uniforms.wake.value) * dt; flyM.uniforms.c.value.copy(eye); flyM.uniforms.k.value = px; flies.visible = outside; sky.position.copy(eye);
       plants.forEach((p) => { if (p.userData.small) p.visible = outside; });
-      glow += ((has('v.heart') ? 1.25 : 0.75) - glow) * Math.min(1, dt * 0.8); glowM.color.setScalar(glow + Math.sin(T * 1.3) * 0.06); water.material.opacity = 0.55 + Math.sin(T) * 0.05;
+      glow += ((has('v.heart') ? 1.25 : 0.75) - glow) * Math.min(1, dt * 0.8); glowM.color.setScalar(glow + Math.sin(T * 1.3) * 0.06);
       stones.forEach((s, i) => { const on = has('v.s' + i), p = 0.7 + Math.sin(T * 2 + i) * 0.3; s.m.color.set(on ? '#ffd890' : s.c).multiplyScalar(on ? 1.7 : 0.4 + p * 0.5); s.beam.visible = has('v.talk') || on; s.beam.material.color.set(on ? '#ffd890' : s.c); s.beam.material.opacity = on ? 0.13 : 0.2 + p * 0.12; });
       const ready = [0, 1, 2].every((i) => has('v.s' + i)), woke = has('v.heart'), hb = 0.5 + 0.5 * Math.sin(T * (ready ? 2.6 : 1)); heartM.color.set('#ffb860').multiplyScalar(woke ? 2 : ready ? 0.8 + hb : 0.28 + hb * 0.12); podM.color.set('#ffd8a0').multiplyScalar(woke ? 1.8 : 0.35); leafM.emissiveIntensity += ((woke ? 0.4 : 0) - leafM.emissiveIntensity) * dt; heartBeam.visible = ready; heartBeam.material.opacity = woke ? 0.16 : 0.2 + hb * 0.2;
       seeds.forEach((s, i) => { s.o.visible = !has('v.g' + i); s.o.position.y = s.y + Math.sin(T * 2 + i) * 0.15; s.o.rotation.y = T; });

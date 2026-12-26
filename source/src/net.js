@@ -33,9 +33,9 @@ const topicOf = async (kind, x) => 'starship-crew/' + kind + '/' + hex((await sh
 const tick = () => (clock = Math.max(Date.now(), clock + 1));
 const once = (k) => { if (seen.has(k)) return false; seen.add(k); if (seen.size > 1500) for (const x of [...seen].slice(0, 700)) seen.delete(x); return true; };
 const cleanName = (n) => (typeof n === 'string' ? n.replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14) : '') || 'Crewmate';
-const cleanSuit = (s) => (Number.isInteger(s) && s >= 0 && s < 6 ? s : 0);
+const cleanSuit = (s) => (Number.isInteger(s) && s >= 0 && s < 7 ? s : 0);
 const cleanWorld = (w) => ({ e: Number.isFinite(w?.e) ? w.e : 0, cells: [0, 1, 2].map((i) => (w?.cells?.[i] ? 1 : 0)), powered: w?.powered === true, loc: LOCS.includes(w?.loc) ? w.loc : 'space', ln: Number.isFinite(w?.ln) ? w.ln : 0, flags: Object.fromEntries(Object.keys(w?.flags || {}).filter((k) => FLAG.test(k)).slice(0, 80).map((k) => [k, 1])) });
-const LOCS = ['space', 'verdant'], FLAG = /^[a-z][a-z0-9.]{0,11}$/;
+const LOCS = ['space', 'verdant', 'cinder', 'frost', 'echo'], FLAG = /^[a-z][a-z0-9.]{0,11}$/;
 const pubOk = (p) => typeof p === 'string' && /^[A-Za-z0-9+/]{87}=$/.test(p);
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* kept for this visit only */ } };
 // Strangers never see a typed name. In a realm everyone gets a made-up one.
@@ -150,6 +150,7 @@ function hear(o, via) {
     if (Object.keys(w.flags).some((k) => !W.flags[k])) { Object.assign(W.flags, w.flags); H.event({ t: 'world', world: W }); }
     if ((w.powered && !W.powered) || w.cells.some((c, i) => c && !W.cells[i])) { W.powered ||= w.powered; W.cells = W.cells.map((c, i) => c || w.cells[i]); H.event({ t: 'world', world: W }); }
   } else if (o.k === 'flag' && FLAG.test(o.g)) { if (open || !ship.world.flags[o.g]) { if (!open) ship.world.flags[o.g] = 1; H.event({ t: 'flag', k: o.g, id: p.id }, p.name); } }
+  else if (o.k === 'act') { if (!Array.isArray(o.a) || o.a.length > 8 || o.a.length < 2 || !o.a.every((v) => typeof v === 'number' && Math.abs(v) < 1e4)) return; const t = Date.now(); p.aT = Math.min(40, (p.aT ?? 40) + (t - (p.aL || t)) * 0.03); p.aL = t; if (p.aT < 1) return; p.aT--; H.event({ t: 'act', a: o.a, id: p.id }, p.name); }
   else if (open && !['emote', 'lock', 'note', 'jump', 'leave'].includes(o.k)) return;             // no shared ship, friend requests or direct links between strangers
   else if (o.k === 'note' && Number.isInteger(o.n)) H.event({ t: 'note', n: o.n, id: p.id }, p.name);
   else if (o.k === 'leave' && LOCS.includes(o.loc)) H.event({ t: 'leave', to: o.loc, id: p.id }, p.name);
@@ -182,6 +183,10 @@ export function sendCrew(o) {
     let need = -1, any = false; const s = JSON.stringify({ f: id, k: 'p', p: o });
     for (const p of net.crew.values()) if (p.direct) { try { if (p.dc.bufferedAmount < 20000) p.dc.send(s); } catch { /* next one */ } } else { any = true; need &= p.b; }
     const t = Date.now(); if (any && t - far > 190) { far = t; const both = upMask() & need; room({ k: 'p', p: o }, both ? 31 - Math.clz32(both & -both) : undefined); } return;
+  }
+  if (o.t === 'act') {                                // zaps and moving foes can be missed, so they take the quickest single road
+    if (!net.crew.size) return; if (o.a[0] > 2) return shout({ k: 'act', a: o.a }); let need = -1, any = false; const m = tick(), s = JSON.stringify({ f: id, m, k: 'act', a: o.a }); for (const p of net.crew.values()) if (p.direct) { try { if (p.dc.bufferedAmount < 20000) p.dc.send(s); } catch { /* next one */ } } else { any = true; need &= p.b; }
+    if (any) { const both = upMask() & need; room({ k: 'act', a: o.a, m }, both ? 31 - Math.clz32(both & -both) : undefined); } return;
   }
   const w = ship.world;
   if (o.t === 'flag') { w.flags[o.k] = 1; shout({ k: 'flag', g: o.k }); } else if (o.t === 'note') shout({ k: 'note', n: o.n }); else if (net.realm >= 0 && !['emote', 'lock', 'jump', 'leave'].includes(o.t)) return;

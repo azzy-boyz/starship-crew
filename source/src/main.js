@@ -12,7 +12,12 @@ import { setupInstall } from './install.js';
 import { ONLINE } from './config.js';
 import { net, connect, visit, sendCrew, sendMe, tidyCode, REALMS, joinRealm, watchRealms } from './net.js';
 import { others, addOther, removeOther, moveOther, tickOthers, emote, crewPanel, closeCrew, refreshPanel, realmPanel, refreshRealms, EMOTES } from './crew.js';
-import { setupVoyage, tick, place, goOut, goIn, askJump, departure, jump, arrive, landed, goal, heard, heardNote, crateAct, has, world } from './voyage.js';
+import { setupVoyage, tick, place, goOut, goIn, askJump, departure, jump, arrive, landed, goal, heard, heardNote, crateAct, has, world, shut, pieces, LABEL } from './voyage.js';
+import { setupFx, tickFx, burst } from './fx.js';
+import { setupAction, tickAction, up, shot, isArmed, canZap, getTargets } from './action.js';
+import * as Action from './action.js';
+import { setupFoes, hear as hearFoe } from './foes.js';
+import { setupShip, tickShip } from './shipfun.js';
 import * as audio from './audio.js';
 const { sfx } = audio;
 
@@ -21,7 +26,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 const TEST = location.hash === '#test';
 
 // ---------- saved settings and progress
-const save = { suit: 0, sens: 1, vol: 0.7, gfx: isTouch ? 'low' : 'high', powered: false, mapped: false, cells: [0, 0, 0], flags: {}, loc: 'space', name: '' };
+const save = { suit: 0, sens: 1, vol: 0.7, gfx: isTouch ? 'low' : 'high', powered: false, mapped: false, cells: [0, 0, 0], flags: {}, loc: 'space', name: '', dust: 0, up: {}, got: {}, relics: [], best: {}, fish: {}, boss: {}, pats: {}, tips: {} };
 try { Object.assign(save, JSON.parse(localStorage.getItem('starship-crew') || '{}')); } catch { /* storage can be blocked */ }
 // The ship you are aboard right now. It is your own unless you are visiting a friend.
 const W = { powered: !!save.powered, cells: [...(save.cells || [0, 0, 0])], flags: { ...save.flags }, loc: save.loc || 'space' };
@@ -50,13 +55,13 @@ function setupGraphics() {
   for (const m of glows) m.opacity = m.userData.o * glowScale();
   stars.material.uniforms.k.value = renderer.getPixelRatio();
 }
-const stars = makeStars(); scene.add(stars);
+const stars = makeStars(); scene.add(stars); setupFx(scene);
 const hemi = new THREE.HemisphereLight('#dfe6ff', '#6a5a80', 1.7), sunL = new THREE.DirectionalLight('#fff0dc', 2.2);
 sunL.position.copy(SUN).multiplyScalar(100); scene.add(hemi, sunL);
 
 // ---------- world
 const inside = new THREE.Group(), people = new THREE.Group(), dyn = {}; inside.visible = false; scene.add(inside, people);
-let space, hull, avatar;
+let space, hull, avatar, G;
 const things = [];                       // interactable objects
 const thing = (at, label, act, o = {}) => { const t = { p: new THREE.Vector3(...at), label, act, r: 2.3, ...o }; things.push(t); return t; };
 const basic = (c, k = 1, o = {}) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), ...o });
@@ -139,13 +144,13 @@ function buildProps() {
 let botHop = 0, lineN = 0; const pickLine = (a) => a[lineN++ % a.length];
 
 // ---------- game state
-const S = { mode: 'load', cells: 0, third: false, seat: null, lock: 'in', lockT: 0, room: '', prog: 0 };
-const P = { pos: new THREE.Vector3(-7.2, 0, -11.9), vel: new THREE.Vector3(), yaw: -1.9, pitch: 0, ground: true, speed: 0, face: -1.9 };
+const S = { mode: 'load', shake: 0, cells: 0, third: false, seat: null, lock: 'in', lockT: 0, room: '', prog: 0 };
+const P = { pos: new THREE.Vector3(-7.2, 0, -11.9), vel: new THREE.Vector3(), yaw: -1.9, pitch: 0, ground: true, speed: 0, face: -1.9, board: false, fly: null, boost: 0, stun: 0, floor: 0 };
 const keys = {}, stick = { x: 0, y: 0 };
 
 function objective() {
   const left = dyn.cells.filter((c) => !c.got).map((c) => rooms[c.room].name);
-  $('goal').textContent = W.powered ? (save.mapped || net.realm >= 0 ? goal() : 'Power is back! Use the star map on the Bridge.')
+  $('goal').textContent = W.powered ? (save.mapped || W.loc !== 'space' || net.realm >= 0 ? goal() : 'Power is back! Use the star map on the Bridge.')
     : S.cells < 3 ? `The power is out. Find 3 power cells (${S.cells} of 3). Look in: ${left.join(', ')}.` : 'Put the power cells into the reactor in the Engine Room.';
 }
 let toastT;
@@ -164,8 +169,8 @@ function powerUp(instant) {
 }
 
 function wireUp() {
-  thing(spots.reactor, () => (has('v.heart') && !has('v.done') ? 'Plant the Star Seed' : W.powered ? 'Check the reactor' : S.cells < 3 ? `Reactor needs power cells (${S.cells} of 3)` : 'Insert power cells'), () => {
-    if (has('v.heart') && !has('v.done')) { setFlag('v.done'); sfx.power(); S.shake = 0.4; return toast('The Star Seed takes root! Your ship can reach further worlds now.'); }
+  thing(spots.reactor, () => (seed() ? seed()[1] : W.powered ? 'Check the reactor' : S.cells < 3 ? `Reactor needs power cells (${S.cells} of 3)` : 'Insert power cells'), () => {
+    const plant = seed(); if (plant) { setFlag(plant[0]); sfx.power(); S.shake = 0.4; return toast(plant[2]); }
     if (W.powered) return toast('Reactor steady. It hums a tune you almost recognise.');
     if (S.cells < 3) { sfx.click(); return toast('The slots are empty. Three power cells are missing.'); }
     W.powered = true; W.cells = [1, 1, 1]; keep(); sendCrew({ t: 'power' }); sfx.power(); showWorld(); toast('Reactor online!');
@@ -196,24 +201,28 @@ function cycleLock(to) {
 function panel(title, build) {
   S.mode = 'panel'; $('toast').classList.remove('on'); const b = $('panelbody'); b.replaceChildren(); $('paneltitle').textContent = title; build(b); $('panel').hidden = false; document.exitPointerLock?.(); sfx.click(); hud();
 }
-function closePanel() { $('panel').hidden = true; $('panel').className = ''; closeCrew(); if (S.locker) sendProfile(); S.locker = false; watchRealms(false); if (S.back === 'menu') { S.back = null; S.mode = 'menu'; return; } play(); }
+function closePanel() { const after = S.after; S.after = null; if (after) setTimeout(after, 50); $('panel').hidden = true; $('panel').className = ''; closeCrew(); if (S.locker) sendProfile(); S.locker = false; watchRealms(false); if (S.back === 'menu') { S.back = null; S.mode = 'menu'; return; } play(); }
 const el = (t, txt, cls) => { const e = document.createElement(t); if (txt) e.textContent = txt; if (cls) e.className = cls; return e; };
 const howTo = (steps, plain) => { const from = S.mode; panel('Get the app', (b) => { const l = el(plain ? 'div' : 'ol'); steps.forEach((s) => l.append(el(plain ? 'p' : 'li', s))); b.append(l); }); S.back = from; };
-const log = (title, paras) => panel(title, (b) => paras.forEach((p) => b.append(el('p', p))));
-const WORLDS = [['Verdant Hollow', '#5dffb0', 'A jungle that glows at night. The trees rearrange themselves when nobody is watching.'], ['Cinder Reach', '#ff7a59', 'Rivers of lava and an old mine. The machines inside are still running.'], ['Frostfall', '#9fe6ff', 'A frozen sea with a city under the ice. Its lights came on last week.'], ['Unknown signal', '#ff8fe0', 'Four slow notes, repeating. The map says it is very far away. The map also says it is here.']];
+const log = (title, paras, after) => { panel(title, (b) => paras.forEach((p) => b.append(el('p', p)))); S.after = after; };
+const finale = () => setTimeout(() => { if (S.mode === 'play') log('The ship knows its way home', ['You solved the mystery of the Unknown Signal. Thank you for playing, Captain!', 'A golden suit is waiting in the locker in the Crew Quarters. Every world stays open, and so do your friends\' ships and the realms.']); }, 6500);
+const IDS = ['verdant', 'cinder', 'frost', 'echo'], WORLDS = [['Verdant Hollow', '#5dffb0', 'A jungle that glows at night. The trees rearrange themselves when nobody is watching.'], ['Cinder Reach', '#ff7a59', 'Rivers of lava and an old mine. The machines inside are still running.'], ['Frostfall', '#9fe6ff', 'A frozen sea with a city under the ice. Its lights came on last week.'], ['Unknown signal', '#ff8fe0', 'Four slow notes, repeating. The map says it is very far away. The map also says it is here.']];
 function starMap() {
+  if (has('f.heart') && !has('f.done')) { setFlag('f.done'); sfx.power(); toast('The Frost Pearl sinks into the star map, and it can see much further.'); }
   panel('Star map', (b) => {
     const list = el('div', '', 'worlds'), info = el('p', '', 'info');
     WORLDS.forEach(([n, c, d], i) => { const w = el('button', '', 'world'), dot = el('i'); dot.style.background = c; w.append(dot, el('span', n)); w.onclick = () => { [...list.children].forEach((k) => k.classList.toggle('sel', k === w)); info.textContent = d; i === 3 ? sfx.odd() : sfx.click(); }; list.append(w); });
     const note = el('p', '', 'note'), go = el('button', '', 'main wide'), show = list.children; go.style.marginTop = 0;
-    const paint = (i) => { const here = W.loc === 'verdant', can = i === 0 && !S.jump; go.hidden = !can; go.textContent = here ? 'Fly back to open space' : 'Set course'; go.onclick = () => { closePanel(); askJump(here ? 'space' : 'verdant'); }; note.textContent = can ? (here ? 'You are here.' : 'Everyone on board travels together.') : S.jump ? 'You are already on your way.' : 'This world is coming in a later update.'; };
+    const paint = (i) => { const to = IDS[i], here = W.loc === to, why = here ? '' : shut(to), can = !why && !S.jump; go.hidden = !can; go.textContent = here ? 'Fly back to open space' : 'Set course'; go.onclick = () => { closePanel(); askJump(here ? 'space' : to); }; { const id = IDS[i], n = Object.keys(save.got[id] || {}).length, bits = [n && `Chests opened: ${n} of ${i === 3 ? 4 : 8}.`, save.best[id] && `Best race: ${save.best[id].toFixed(1)} s.`, save.boss[id] && 'Boss beaten.'].filter(Boolean); if (bits.length) info.textContent = `${WORLDS[i][2]} ${bits.join(' ')}`; }
+      note.textContent = S.jump ? 'You are already on your way.' : why || (here ? 'You are here.' : 'Everyone on board travels together.'); if (i === 3 && pieces() === 3) info.textContent = has('e.done') ? 'The place where the song led. Your crew is there.' : 'Three pieces of paper, one map. The line ends exactly where the song begins.'; };
     [...show].forEach((w, i) => { const f = w.onclick; w.onclick = () => { f(); paint(i); }; });
-    b.append(list, info, note, go); list.children[0].onclick();
+    b.append(list, info, note, go); { const next = ['v.done', 'c.done', 'f.done'].findIndex((k) => !has(k)); list.children[W.loc !== 'space' ? IDS.indexOf(W.loc) : next < 0 ? (pieces() === 3 ? 3 : 0) : next].onclick(); }
   });
   if (!save.mapped) { save.mapped = true; store(); objective(); }
 }
+const seed = () => (has('v.heart') && !has('v.done') ? ['v.done', 'Plant the Star Seed', 'The Star Seed takes root! Your ship can reach Cinder Reach now.'] : has('c.heart') && !has('c.done') ? ['c.done', 'Put in the Ember Core', 'The Ember Core roars to life! Your ship is warm enough for Frostfall now.'] : null);
 function lockers() {
-  S.locker = true; panel('Pick your suit', (b) => { const l = el('div', '', 'suits'); SUITS.forEach(([n, c], i) => { const s = el('button', '', 'suit' + (i === save.suit ? ' sel' : '')); s.style.background = c; s.setAttribute('aria-label', n); s.onclick = () => { save.suit = i; store(); avatar.setColor(c); sfx.click(); [...l.children].forEach((k, j) => k.classList.toggle('sel', j === i)); }; l.append(s); }); b.append(l, el('p', 'Your friends will see you in this suit when they join.', 'note')); }); $('panel').className = 'side';
+  S.locker = true; panel('Pick your suit', (b) => { const l = el('div', '', 'suits'); SUITS.forEach(([n, c], i) => { if (i === 6 && !save.gold) return; const s = el('button', '', 'suit' + (i === save.suit ? ' sel' : '')); s.style.background = c; s.setAttribute('aria-label', n); s.onclick = () => { save.suit = i; store(); avatar.setColor(c); sfx.click(); [...l.children].forEach((k, j) => k.classList.toggle('sel', j === i)); }; l.append(s); }); b.append(l, el('p', 'Your friends will see you in this suit when they join.', 'note')); }); $('panel').className = 'side';
 }
 
 // ---------- modes and input
@@ -224,7 +233,7 @@ function pause() { if (S.mode !== 'play') return; S.mode = 'pause'; $('pause').h
 function hud() { const on = S.mode === 'play'; $('hud').hidden = !on; $('touch').hidden = !(on && isTouch); }
 document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === $('view'); if (was && !locked && S.mode === 'play') pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; fire = false; });
 addEventListener('keydown', (e) => {
   if (S.mode === 'menu') return;
   if (S.mode === 'panel' && !e.repeat && (e.code === 'Escape' || (e.code === 'KeyE' && e.target.tagName !== 'INPUT'))) { e.preventDefault(); return closePanel(); }
@@ -232,16 +241,20 @@ addEventListener('keydown', (e) => {
   if (S.mode !== 'play') return;
   if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
   if (e.repeat) return; keys[e.code] = true;
-  if (e.code === 'KeyE') use(); if (e.code === 'KeyC' && ONLINE) openCrew(); if (/^Digit[1-6]$/.test(e.code)) shout(+e.code[5] - 1); if (e.code === 'KeyV') view(); if (e.code === 'Escape') pause();
+  if (e.code === 'KeyE') use(); if (e.code === 'KeyC' && ONLINE) openCrew(); if (/^Digit[1-6]$/.test(e.code)) shout(+e.code[5] - 1); if (e.code === 'KeyV') view(); if (e.code === 'KeyH') setBoard(!P.board, true); if (e.code === 'KeyB') dance(!S.dance); if (e.code === 'Escape') pause();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 const look = (dx, dy, k) => { P.yaw -= dx * k * save.sens; P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - dy * k * save.sens)); };
 const view = () => { S.third = !S.third; sfx.click(); };
+let fire = false, sprintOn = false, sprintK = 0;
+const firing = () => fire || keys.KeyF;
+function setBoard(on, say) { if (on && (!S.out || S.seat || P.fly)) { if (say) toast(S.out ? 'Not right now.' : 'The hoverboard is for outside.'); return; } if (P.board === on) return; P.board = on; $('bboard').classList.toggle('sel', on); if (S.mode === 'play') sfx.board(); if (on) dance(false); }
+function dance(on) { if (on && (S.seat || P.board || P.fly)) return; if (!!S.dance === on) return; if (on) { S.wasThird = S.third; S.third = true; } else S.third = !!S.wasThird; S.dance = on; }
 let near = null; const use = () => { if (near && S.mode === 'play') near.act(); };
 const V = $('view'); let drag = null;
-V.addEventListener('mousedown', (e) => { if (S.mode === 'play' && !isTouch) { if (!locked) { drag = [e.clientX, e.clientY]; grab(); } else if (e.button === 0) use(); } });
+V.addEventListener('mousedown', (e) => { if (S.mode === 'play' && !isTouch) { if (!locked) { drag = [e.clientX, e.clientY]; grab(); } else if (e.button === 0) { if (near) use(); else fire = true; } } });
 addEventListener('mousemove', (e) => { if (S.mode !== 'play') return; if (locked) look(Math.max(-180, Math.min(180, e.movementX)), Math.max(-180, Math.min(180, e.movementY)), 0.0021); else if (drag) { look(e.clientX - drag[0], e.clientY - drag[1], 0.004); drag = [e.clientX, e.clientY]; } });
-addEventListener('mouseup', () => (drag = null));
+addEventListener('mouseup', () => { drag = null; fire = false; });
 // touch: left thumb moves, right thumb looks
 const fingers = {};
 V.addEventListener('pointerdown', (e) => {
@@ -258,7 +271,9 @@ V.addEventListener('pointermove', (e) => {
 const lift = (e) => { const f = fingers[e.pointerId]; if (!f) return; delete fingers[e.pointerId]; if (f.left) { stick.x = stick.y = 0; $('knob').style.transform = ''; $('stick').style.cssText = ''; $('stick').classList.remove('on'); } };
 V.addEventListener('pointerup', lift); V.addEventListener('pointercancel', lift);
 let jumpTap = false;
-$('bjump').onpointerdown = (e) => { e.preventDefault(); jumpTap = true; }; $('buse').onclick = use; $('bview').onclick = view; $('bcrew').onclick = () => openCrew(); $('bpause').onclick = pause;
+let jumpHeld = false; $('bjump').onpointerdown = (e) => { e.preventDefault(); jumpTap = jumpHeld = true; }; $('bjump').onpointerup = $('bjump').onpointercancel = $('bjump').onpointerleave = () => { jumpHeld = false; };
+$('bzap').onpointerdown = (e) => { e.preventDefault(); fire = true; }; $('bzap').onpointerup = $('bzap').onpointercancel = $('bzap').onpointerleave = () => { fire = false; };
+$('brun').onpointerdown = (e) => { e.preventDefault(); sprintOn = !sprintOn; $('brun').classList.toggle('sel', sprintOn); sfx.click(); }; $('bboard').onclick = () => setBoard(!P.board, true); $('buse').onclick = use; $('bview').onclick = view; $('bcrew').onclick = () => openCrew(); $('bpause').onclick = pause;
 $('start').onclick = () => { if (ONLINE) { save.name = $('name').value.trim().slice(0, 14); store(); connect(online); } play(); if (!W.powered && !W.quiet && !$('start').dataset.join) toast('You wake up. It is dark, and the ship is silent.'); }; $('realms').onclick = () => { $('start').onclick(); openRealms(); }; $('resume').onclick = play; $('close').onclick = closePanel;
 $('restart').onclick = () => {
   if (!net.mine) { toast('You can only restart your own ship.'); return play(); }
@@ -280,7 +295,7 @@ function shout(k) { if (!net.crew.size) return; const n = performance.now(); if 
 let shareT = 0, lastPos = '', lastSent = 0;
 function share(dt) {
   if (!net.crew.size || (shareT += dt) < 0.1) return; shareT = 0; const r2 = (v) => Math.round(v * 100) / 100, seat = S.seat;
-  const m = [r2(P.pos.x), r2(seat ? seat.eye.y - 1.25 : P.pos.y), r2(P.pos.z), r2(seat ? P.yaw : P.face), r2(P.pitch), (P.ground ? 0 : 1) + (seat ? 2 : 0) + (S.out ? 4 : 0)], k = m.join(), n = performance.now();
+  const m = [r2(P.pos.x), r2(seat ? seat.eye.y - 1.25 : P.pos.y), r2(P.pos.z), r2(seat ? P.yaw : P.face), r2(P.pitch), (P.ground ? 0 : 1) + (seat ? 2 : 0) + (S.out ? 4 : 0) + (P.board ? 8 : 0) + (isArmed() ? 16 : 0) + (S.dance ? 32 : 0) + (P.jet > 0 ? 64 : 0) + (up('bit') ? 128 : 0)], k = m.join(), n = performance.now();
   if (k !== lastPos || n - lastSent > 2000) { lastPos = k; lastSent = n; sendCrew(m); }
 }
 const news = () => { if (S.mode !== 'panel') $('news').hidden = false; }, alerted = {};
@@ -305,6 +320,7 @@ const online = {
     else if (m.t === 'power') { W.powered = true; W.cells = [1, 1, 1]; keep(); sfx.power(); showWorld(); toast(`${name} restarted the reactor!`); }
     else if (m.t === 'world') { W.powered = m.world.powered; W.cells = [...m.world.cells]; W.flags = { ...m.world.flags }; keep(); showWorld(); if (W.loc !== m.world.loc && !S.jump) arrive(m.world.loc); else place(); }
     else if (m.t === 'flag') { const o = others.get(m.id); if (W.flags[m.k] || (net.realm >= 0 && !(S.out && o && o.flags & 4 && Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z) < 40))) return; W.flags[m.k] = 1; keep(); objective(); heard(m.k, name); }
+    else if (m.t === 'act') hearAct(m, name);
     else if (m.t === 'note') heardNote(m.n); else if (m.t === 'leave') departure(m.to, name, m.id); else if (m.t === 'jump') jump(m.to, name); else if (m.t === 'arrive') { if (!S.jump && W.loc !== m.loc) arrive(m.loc); }
     else if (m.t === 'lock') { if (S.lock !== m.to) cycleLock(m.to); } else if (m.t === 'emote') { emote(m.id, m.k); sfx.click(); }
   },
@@ -314,6 +330,11 @@ const online = {
   added: (why) => toast(ADDED[why] || 'That did not work. Try again.'),
   refused: (why) => toast(WHY[why] || 'Could not reach that ship.'),
 };
+const actV = new THREE.Vector3();
+function hearAct({ a, id }, name) {
+  const o = others.get(id), out = !!(o?.flags & 4); if (a[0] === 6 && a[1] < 100) { if (!S.out && !out) G.shipAct(a[1], a[2]); return; } if (!o || out !== !!S.out) return;
+  if (a[0] === 1 && a.length > 6) shot(a[1], a[2], a[3], actV.set(a[4], a[5], a[6]), Math.max(0, Math.min(3, a[7] | 0)), false); else if (a[0] === 5 && a.length > 6) (S.out ? world().x.ball : G.shipBall).hear(a); else if (S.out && a[0] === 6) world().x.hear(a); else if (S.out && a[0] < 5) hearFoe(world(), a, id, name);
+}
 function setupOnline() {
   if (!ONLINE) return; $('realms').hidden = $('namebox').hidden = $('bcrew').hidden = $('crewkey').hidden = false; $('name').value = save.name || '';
   const c = tidyCode(location.hash.slice(1)); if (c.length === 8) { visit(c); $('start').dataset.join = 1; history.replaceState(null, '', location.pathname); }
@@ -325,42 +346,54 @@ const solids = () => (S.out ? world().solids : colliders);
 const hits = (x, y, z) => { for (const c of solids()) if (c.on && x + RAD > c.x0 && x - RAD < c.x1 && z + RAD > c.z0 && z - RAD < c.z1 && y + 1.7 > c.y0 && y + 0.4 < c.y1) return true; return false; };
 function floorAt(x, y, z) { let f = S.out ? world().height(x, z) : 0; for (const c of solids()) if (c.on && c.y1 <= y + 0.41 && c.y1 > f && x + 0.2 > c.x0 && x - 0.2 < c.x1 && z + 0.2 > c.z0 && z - 0.2 < c.z1) f = c.y1; return f; }
 let stepD = 0, bob = 0;
+let jumped = false, twice = false;
 function move(dt) {
+  if (P.fly) {                                        // shot out of a star cannon: follow the arc, then land
+    const f = P.fly; f.t += dt; const u = Math.min(1, f.t / f.T), y = f.y0 + (f.y1 - f.y0) * u + f.h * 4 * u * (1 - u); P.vel.set((f.x1 - f.x0) / f.T, (y - P.pos.y) / Math.max(dt, 0.001), (f.z1 - f.z0) / f.T); P.pos.set(f.x0 + (f.x1 - f.x0) * u, y, f.z0 + (f.z1 - f.z0) * u); P.ground = false; P.speed = 5; if (Math.random() < 0.5) burst(P.pos.x, P.pos.y + 0.6, P.pos.z, '#ffe6a0', 2, { speed: 0.6, up: 0.4, t: 0.7 });
+    if (u >= 1) { P.fly = null; P.vel.set(0, 0, 0); P.ground = true; S.shake = 0.3; sfx.land(); burst(P.pos.x, P.pos.y + 0.1, P.pos.z, '#ffffff', 18, { glow: false, speed: 4, up: 1.6, size: 0.35, t: 0.5 }); } return;
+  }
   let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x, mz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + stick.y;
-  const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
+  let l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } if ((P.stun -= dt) > 0) { mx = mz = l = 0; } if (l > 0.4 && S.dance) dance(false); if (l > 0.4) S.zoom = 0;
   if (S.seat) { if (l > 0.4) { P.pos.copy(S.seat.stand); S.seat = null; } P.speed = 0; return; }
-  const run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(stick.x, stick.y) > 0.97, wet = S.out && P.pos.y < world().WATER - 0.25, sp = (run ? (S.out ? 7.6 : 6.2) : S.out ? 4.4 : 3.7) * (wet ? 0.62 : 1), s = Math.sin(P.yaw), c = Math.cos(P.yaw);
-  const tx = (mx * c + mz * s) * sp, tz = (mz * c - mx * s) * sp, k = 1 - Math.exp(-dt * (P.ground ? 13 : 4));
+  if (sprintOn && l < 0.05 && P.ground && P.speed < 0.3) { sprintOn = false; $('brun').classList.remove('sel'); }
+  const run = (keys.ShiftLeft || keys.ShiftRight || sprintOn) && l > 0.3, wet = S.out && P.pos.y < world().WATER - 0.25, ride = P.board, s = Math.sin(P.yaw), c = Math.cos(P.yaw); P.boost = Math.max(0, P.boost - dt); if (!S.out && P.board) setBoard(false);
+  const sp = (ride ? (up('turbo') ? 16.5 : 13) * (run ? 1.12 : 1) : run ? (S.out ? 8.8 : 6.8) : S.out ? 4.7 : 3.7) * (wet && !ride ? 0.62 : 1) * (P.boost > 0 ? 1.3 : 1); sprintK += ((run && P.speed > 5 ? 1 : 0) - sprintK) * Math.min(1, dt * 7);
+  const tx = (mx * c + mz * s) * sp, tz = (mz * c - mx * s) * sp, k = P.stun > 0 ? 0 : 1 - Math.exp(-dt * (P.ground ? (ride ? 3.2 : S.out && world().slip?.(P.pos.x, P.pos.y, P.pos.z) ? 1.5 : 13) : ride ? 2 : 4));
   P.vel.x += (tx - P.vel.x) * k; P.vel.z += (tz - P.vel.z) * k;
   let slip = false; if (S.out && P.ground) {          // too steep to stand on: slide back down
     const V = world(), x = P.pos.x, z = P.pos.z, gx = (V.height(x + 0.3, z) - V.height(x - 0.3, z)) / 0.6, gz = (V.height(x, z + 0.3) - V.height(x, z - 0.3)) / 0.6, g = Math.hypot(gx, gz);
     if (g > 0.95 && P.pos.y < V.height(x, z) + 0.15) { slip = true; P.vel.x = -gx / g * 4; P.vel.z = -gz / g * 4; }
   }
-  if ((keys.Space || jumpTap) && P.ground && !slip) { P.vel.y = 4.3; P.ground = false; } jumpTap = false;
+  const want = !!(keys.Space || jumpTap), press = want && !jumped, hold = keys.Space || jumpHeld; jumped = want; jumpTap = false; P.jet = Math.max(0, (P.jet || 0) - dt); if (P.ground) twice = false;
+  if (want && P.ground && !slip) { P.vel.y = ride ? 5.4 : 4.6; P.ground = false; dance(false); } else if (press && !P.ground && up('jets') && !twice) { twice = true; P.vel.y = 5.6; P.jet = 0.35; sfx.jet(); burst(P.pos.x, P.pos.y + 0.7, P.pos.z, '#8fe3ff', 14, { speed: 1.5, up: -3, t: 0.4 }); }
+  if (hold && !P.ground && up('jets') && twice && P.vel.y < -2.4) { P.vel.y = -2.4; P.jet = 0.1; }
   const stuck = hits(P.pos.x, P.pos.y, P.pos.z);   // should not happen, but never trap the player
   const free = (x, z) => stuck && (S.out || Object.values(rooms).some((r) => x > r.x0 + 0.55 && x < r.x1 - 0.55 && z > r.z0 + 0.55 && z < r.z1 - 0.55));
-  const steep = (x, z) => { if (!S.out) return false; const V = world(), h = V.height(x, z), d = Math.hypot(x - P.pos.x, z - P.pos.z); return !V.inBounds(x, z) || (P.ground ? h - V.height(P.pos.x, P.pos.z) > d * 0.8 : h > P.pos.y + 0.35); };
+  const steep = (x, z) => { if (!S.out) return false; const V = world(), h = V.height(x, z), d = Math.hypot(x - P.pos.x, z - P.pos.z); return !V.inBounds(x, z) || (P.ground && P.pos.y < V.height(P.pos.x, P.pos.z) + 0.3 ? h - V.height(P.pos.x, P.pos.z) > d * 0.8 : h > P.pos.y + 0.35); };
   const nx = P.pos.x + P.vel.x * dt; if (!steep(nx, P.pos.z) && (free(nx, P.pos.z) || !hits(nx, P.pos.y, P.pos.z))) P.pos.x = nx; else P.vel.x = 0;
   const nz = P.pos.z + P.vel.z * dt; if (!steep(P.pos.x, nz) && (free(P.pos.x, nz) || !hits(P.pos.x, P.pos.y, nz))) P.pos.z = nz; else P.vel.z = 0;
-  P.vel.y -= 11.5 * dt; const f = floorAt(P.pos.x, P.pos.y, P.pos.z); if (P.vel.y > 0 && hits(P.pos.x, P.pos.y + P.vel.y * dt, P.pos.z)) P.vel.y = 0; P.pos.y += P.vel.y * dt;
-  if (P.pos.y <= f || (P.ground && P.pos.y - f < 0.3 && P.vel.y <= 0)) { if (!P.ground && P.vel.y < -2) sfx.land(); P.pos.y += (f - P.pos.y) * (f > P.pos.y ? Math.min(1, dt * 22) : 1); if (Math.abs(P.pos.y - f) < 0.01) P.pos.y = f; P.vel.y = 0; P.ground = true; } else P.ground = false;
+  P.vel.y -= 11.5 * (S.lowG > 0 && !S.out ? 0.2 : 1) * dt; const f = (P.floor = floorAt(P.pos.x, P.pos.y, P.pos.z)); if (P.vel.y > 0 && hits(P.pos.x, P.pos.y + P.vel.y * dt, P.pos.z)) P.vel.y = 0; P.pos.y += P.vel.y * dt;
+  P.drop = P.vel.y; if (P.pos.y <= f || (P.ground && P.pos.y - f < 0.3 && P.vel.y <= 0)) { if (!P.ground && P.vel.y < -2) { sfx.land(); dip = Math.min(0.32, -P.vel.y * 0.022); if (S.out && P.vel.y < -4) burst(P.pos.x, f + 0.1, P.pos.z, '#ffffff', 9, { glow: false, speed: 2.5, up: 0.8, size: 0.26, t: 0.4 }); } P.pos.y += (f - P.pos.y) * (f > P.pos.y ? Math.min(1, dt * 22) : 1); if (Math.abs(P.pos.y - f) < 0.01) P.pos.y = f; P.vel.y = 0; P.ground = true; } else P.ground = false;
   P.speed = Math.hypot(P.vel.x, P.vel.z);
-  if (S.out && P.vel.y <= 0) for (const b of world().bouncers) if (Math.hypot(b.x - P.pos.x, b.z - P.pos.z) < 1.9 && P.pos.y < b.y + 1.3 && P.pos.y > b.y - 1) { P.vel.y = b.v; P.ground = false; b.t = 1; sfx.boing(); }
+  if (S.out && P.vel.y <= 0) for (const b of world().bouncers) if (b.on !== false && Math.hypot(b.x - P.pos.x, b.z - P.pos.z) < 1.9 && P.pos.y < b.y + 1.3 && P.pos.y > b.y - 1) { P.vel.y = b.v; P.ground = false; b.t = 1; sfx.boing(); }
   if (!S.out && landed() && P.pos.x > 8.3 && doors.find((d) => d.id === 'outer').open > 0.6) goOut();
-  if (P.ground && P.speed > 0.6) { stepD += P.speed * dt; bob += P.speed * dt * 2.1; if (stepD > (run ? 2.3 : 1.7)) { stepD = 0; wet ? sfx.splash() : sfx.step(); } }
+  if (ride && P.speed > 3 && Math.random() < dt * 40) burst(P.pos.x - P.vel.x * 0.06, P.pos.y + 0.12, P.pos.z - P.vel.z * 0.06, '#8fe3ff', 1, { speed: 0.5, up: 0.5, g: 0, t: 0.5 });
+  if (P.ground && P.speed > 0.6 && !ride) { stepD += P.speed * dt; bob += P.speed * dt * 2.1; if (stepD > (run ? 2.3 : 1.7)) { stepD = 0; wet ? sfx.splash() : sfx.step(); if (S.out && run) burst(P.pos.x, P.pos.y + 0.08, P.pos.z, wet ? '#8ff0ff' : '#cfc3ea', 3, { glow: false, speed: 1, up: 0.9, size: 0.22, t: 0.4 }); } }
   if (P.speed > 0.4) { const want = Math.atan2(-P.vel.x, -P.vel.z); let d = want - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * Math.min(1, dt * 11); }
 }
 function rayHit(o, d, max) { let best = max; for (const c of solids()) { if (!c.on) continue; let lo = 0, hi = best; for (const [a, b, p, q] of [[c.x0, c.x1, o.x, d.x], [c.y0, c.y1, o.y, d.y], [c.z0, c.z1, o.z, d.z]]) { const i = 1 / (q || 1e-9), u = (a - p) * i, v = (b - p) * i; lo = Math.max(lo, Math.min(u, v)); hi = Math.min(hi, Math.max(u, v)); } if (lo <= hi && lo > 0 && lo < best) best = lo; } return best; }
 
-const eye = new THREE.Vector3(), dir = new THREE.Vector3(), tmp = new THREE.Vector3(); let eyeY = 1.6, camD = 0;
+const eye = new THREE.Vector3(), dir = new THREE.Vector3(), tmp = new THREE.Vector3(); let eyeY = 1.6, camD = 0, dip = 0, fovK = 0;
 function camera(dt) {
-  if (S.seat) eye.copy(S.seat.eye); else { const y = P.pos.y + 1.6; eyeY += (y - eyeY) * Math.min(1, dt * 18); if (Math.abs(y - eyeY) > 0.6) eyeY = y; eye.set(P.pos.x, eyeY + (S.third ? 0 : Math.sin(bob) * 0.022 * Math.min(1, P.speed / 3)), P.pos.z); }
-  cam.rotation.set(P.pitch, P.yaw, 0); cam.getWorldDirection(dir); cam.position.copy(eye);
+  dip *= Math.exp(-dt * 9); fovK += ((S.zoom ? S.zoom - 72 : sprintK * 7 + (P.board ? Math.min(12, P.speed * 0.75) : 0) + (P.fly ? 12 : 0) + (P.boost > 0 ? 5 : 0)) - fovK) * Math.min(1, dt * 6); const fov = (cam.aspect < 0.8 ? 84 : 72) + fovK; if (Math.abs(fov - cam.fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  if (S.seat) eye.copy(S.seat.eye); else { const y = P.pos.y + 1.6; eyeY += (y - eyeY) * Math.min(1, dt * 18); if (Math.abs(y - eyeY) > 0.6) eyeY = y; eye.set(P.pos.x, eyeY + (S.third ? 0 : Math.sin(bob) * (P.board ? 0 : 0.022 + sprintK * 0.03) * Math.min(1, P.speed / 3) - dip + (P.board ? 0.3 + Math.sin(T * 3) * 0.03 : 0)), P.pos.z); }
+  { const side = P.speed > 0.5 ? (P.vel.x * Math.cos(P.yaw) - P.vel.z * Math.sin(P.yaw)) : 0; roll += (-side * (P.board ? 0.011 : 0.003) - roll) * Math.min(1, dt * 7); } cam.rotation.set(P.pitch, P.yaw, S.third ? 0 : roll); cam.getWorldDirection(dir); cam.position.copy(eye);
   const third = !!(S.third || S.locker); avatar.group.visible = third;
-  if (third) { tmp.copy(dir).negate(); if (S.locker) { tmp.y = 0.05; tmp.normalize(); } const d = Math.max(0.35, rayHit(eye, tmp, 3.1) - 0.2); camD = d < camD ? d : camD + (d - camD) * Math.min(1, dt * 6); cam.position.addScaledVector(tmp, camD); if (S.locker) cam.rotation.x = -0.05; const r = S.out ? null : roomAt(); if (S.out) cam.position.y = Math.max(cam.position.y, world().height(cam.position.x, cam.position.z) + 0.35); if (r) cam.position.y = Math.min(Math.max(cam.position.y, 0.2), r.h - 0.35); if (camD < 0.6) avatar.group.visible = false; } else camD = 0;
+  if (third) { tmp.copy(dir).negate(); if (S.locker) { tmp.y = 0.05; tmp.normalize(); } const d = Math.max(0.35, rayHit(eye, tmp, P.board || P.fly ? 4.4 : 3.1) - 0.2); camD = d < camD ? d : camD + (d - camD) * Math.min(1, dt * 6); cam.position.addScaledVector(tmp, camD); if (S.locker) cam.rotation.x = -0.05; const r = S.out ? null : roomAt(); if (S.out) cam.position.y = Math.max(cam.position.y, world().height(cam.position.x, cam.position.z) + 0.35); if (r) cam.position.y = Math.min(Math.max(cam.position.y, 0.2), r.h - 0.35); if (camD < 0.6) avatar.group.visible = false; } else camD = 0;
   avatar.group.position.copy(P.pos); avatar.group.rotation.y = S.locker ? P.yaw + Math.PI : S.seat ? P.yaw : P.face; if (S.seat) avatar.group.position.y = S.seat.eye.y - 1.25;
   if (S.shake) { cam.position.x += (Math.random() - 0.5) * S.shake * 0.12; cam.position.y += (Math.random() - 0.5) * S.shake * 0.12; }
 }
+let roll = 0;
 const roomAt = () => Object.values(rooms).find((r) => r.contains(P.pos.x, P.pos.z));
 
 function findNear() {
@@ -371,20 +404,21 @@ function findNear() {
 }
 
 // ---------- every frame
-const DIM = new THREE.Color(0.2, 0.23, 0.36), WHITE = new THREE.Color(1, 1, 1); let T = 0, scrT = 0;
+const NIGHT = { sky: '#8fb4e8', floor: '#6a4a98', i: 2.3, sun: '#c2ccff', si: 1.5, at: [-35, 80, -45] }, DIM = new THREE.Color(0.2, 0.23, 0.36), WHITE = new THREE.Color(1, 1, 1); let T = 0, scrT = 0;
 function step(dt) {
   T += dt; if (S.mode === 'menu' && !S.onMenu) { S.onMenu = true; place(true); } else if (S.mode === 'play' && S.onMenu !== false) { S.onMenu = false; place(); } const u = space.userData; u.home.userData.body.rotation.y = T * 0.006; u.giant.userData.body.rotation.y = T * 0.01; u.moon.userData.body.rotation.y = T * 0.008; u.rocks.position.z = Math.sin(T * 0.02) * 20;
   if (S.mode === 'menu' || S.back === 'menu') {
     const a = 2.3 + Math.sin(T * 0.06) * 0.45, wide = cam.aspect > 1; cam.position.set(Math.sin(a) * 78, 21 + Math.sin(T * 0.1) * 3, Math.cos(a) * 78); cam.lookAt(0, 0, 0); if (wide) cam.rotateY(0.24); else cam.rotateX(-0.12); if (!wide) cam.position.multiplyScalar(1.5);
     hull.userData.beacon.visible = T % 1.6 < 0.8;
   } else {
-    if (S.mode === 'play') move(dt);
+    if (S.mode === 'play' && !S.down) { const k = P.speed > 9 && dt > 0.02 ? 2 : 1; for (let i = 0; i < k; i++) move(dt / k); }
     camera(dt); if (S.mode === 'play') findNear();
-    tickOthers(dt, S.out); share(dt); tick(dt, T, eye, dir, renderer.getPixelRatio());
-    avatar.update(dt, S.mode === 'play' ? P.speed : 0, !P.ground, P.pitch, !!S.seat);
+    tickOthers(dt, S.out, S.out ? world().height : null); share(dt); tick(dt, T, eye, dir, renderer.getPixelRatio()); tickAction(dt, T, eye);
+    avatar.update(dt, S.mode === 'play' ? P.speed : 0, { air: !P.ground, look: P.pitch, sit: !!S.seat, board: P.board, aim: isArmed(), dance: S.dance, jet: P.jet > 0, bit: up('bit') }); if (S.third && isArmed()) P.face = P.yaw; $('bzap').hidden = !canZap(); $('bboard').hidden = $('hb').hidden = !S.out; $('hz').hidden = !canZap();
     let bridgeOn = 0;
     for (const id in rooms) { const r = rooms[id]; if (r.powerTarget) { r.delay -= dt; if (r.delay <= 0) r.power = Math.min(1, r.power + dt * 0.9); } let k = r.power; if (k > 0 && k < 1) k *= 0.55 + 0.45 * Math.sin(k * 40); r.mat.color.copy(DIM).lerp(WHITE, k); r.glowMat.color.setScalar(0.07 + 0.93 * k); if (id === 'bridge') bridgeOn = k; if (!S.out && r === roomAt()) { hemi.intensity = 0.6 + 1.2 * k; sunL.intensity = 0.35 + 1.1 * k; } }
-    if (S.out) { hemi.intensity = 2.3; sunL.intensity = 1.5; hemi.color.set('#8fb4e8'); hemi.groundColor.set('#6a4a98'); sunL.color.set('#c2ccff'); sunL.position.set(-35, 80, -45); } else { hemi.color.set('#dfe6ff'); hemi.groundColor.set('#6a5a80'); sunL.color.set('#fff0dc'); sunL.position.copy(SUN).multiplyScalar(100); }
+    tickShip(dt, T);
+    if (S.out) { const q = world().light || NIGHT; hemi.intensity = q.i; sunL.intensity = q.si; hemi.color.set(q.sky); hemi.groundColor.set(q.floor); sunL.color.set(q.sun); sunL.position.set(...q.at); } else { hemi.color.set('#dfe6ff'); hemi.groundColor.set('#6a5a80'); sunL.color.set('#fff0dc'); sunL.position.copy(SUN).multiplyScalar(100); }
     if (!S.out) scrT += dt; if (scrT > 0.12) { scrT = 0; tickScreens(T, W.powered ? Math.max(rooms.engine.power, 0) : 0); }
     for (const d of doors) {
       let want = false;
@@ -397,7 +431,7 @@ function step(dt) {
     if (S.lock === 'busy') { S.lockT -= dt; for (const m of dyn.steam) if (m.userData.l <= 0) { m.userData.l = 0.6 + Math.random(); m.position.set(3 + Math.random() * 5.5, 0.1, Math.random() < 0.5 ? -4.2 : -0.7); m.userData.v.set((Math.random() - 0.5) * 0.7, 1.4 + Math.random(), m.position.z < -2 ? 0.7 : -0.7); } if (S.lockT <= 0) S.lock = S.next; }
     for (const m of dyn.steam) { m.userData.l -= dt; m.visible = m.userData.l > 0; m.position.addScaledVector(m.userData.v, dt); m.scale.setScalar(Math.max(0.01, m.userData.l) * 1.7); }
     dyn.field.visible = doors.find((d) => d.id === 'outer').open > 0.05; dyn.field.material.opacity = (0.16 + Math.sin(T * 4) * 0.06) * glowScale();
-    const e = rooms.engine.power; const planted = has('v.done'); dyn.star.visible = has('v.box'); dyn.star.rotation.y = T; dyn.coreM.color.set(planted ? '#ffe07a' : '#4fe3ff').multiplyScalar(0.12 + e * (1.7 + Math.sin(T * 3) * 0.35)); dyn.ringM.color.set(planted ? '#7dffb0' : '#ff8fc0').multiplyScalar(0.25 + e * 1.1); dyn.beam.visible = e > 0.5; dyn.core.children[0].scale.setScalar(0.8 + e * 0.2 + Math.sin(T * 3) * 0.03 * e);
+    const e = rooms.engine.power; const planted = has('v.done'); dyn.star.visible = has('v.box'); dyn.star.rotation.y = T; dyn.coreM.color.set(has('c.done') ? '#ff9a4a' : planted ? '#ffe07a' : '#4fe3ff').multiplyScalar(0.12 + e * (1.7 + Math.sin(T * 3) * 0.35)); dyn.ringM.color.set(planted ? '#7dffb0' : '#ff8fc0').multiplyScalar(0.25 + e * 1.1); dyn.beam.visible = e > 0.5; dyn.core.children[0].scale.setScalar(0.8 + e * 0.2 + Math.sin(T * 3) * 0.03 * e);
     dyn.rings.forEach((r, i) => { r.rotation.x += dt * e * (0.9 + i * 0.4); r.rotation.y += dt * e * (1.2 - i * 0.3); });
     dyn.map.visible = bridgeOn > 0.5; dyn.orbs.forEach((o) => { const a = T * (0.7 - o.i * 0.13) + o.i * 1.9; o.m.position.set(Math.cos(a) * o.r, 0, Math.sin(a) * o.r); if (o.i === 3) o.m.scale.setScalar(1 + Math.max(0, Math.sin(T * 5)) * 0.8); });
     dyn.blobs.forEach(({ b, i }) => { b.position.y = 1.5 + Math.sin(T * 0.8 + i * 2) * 0.28; b.scale.set(1 + Math.sin(T * 2.4 + i) * 0.08, 1 - Math.sin(T * 2.4 + i) * 0.1, 1 + Math.sin(T * 2.4 + i) * 0.08); });
@@ -407,7 +441,7 @@ function step(dt) {
     botHop = Math.max(0, botHop - dt * 1.6); b.position.y = Math.sin(botHop * Math.PI) * 0.35; if (botHop) b.rotation.y += botHop * 6; dyn.botT.p.copy(b.position).setY(0.4);
     const r = S.out ? null : roomAt(); if (r && r.id !== S.room) { S.room = r.id; $('room').textContent = r.name; }
   }
-  stars.position.copy(cam.position);
+  tickFx(dt, renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360))); stars.position.copy(cam.position);
 }
 const render = () => (composer ? composer.render() : renderer.render(scene, cam));
 
@@ -425,11 +459,11 @@ async function boot() {
   await bar(0.15, 'Shaping planets'); space = makeSpace(isTouch); scene.add(space); hull = makeHull(); scene.add(hull);
   layout(); const list = Object.values(rooms); list.forEach((r) => r.shell()); furnish();
   for (const [i, r] of list.entries()) { await bar(0.3 + (0.65 * i) / list.length, `Lighting the ${r.name}`); inside.add(r.bake()); }
-  buildDoors(); buildProps(); avatar = makeAvatar(SUITS[save.suit][1]); setupVoyage({ $, S, P, W, scene, space, stars, hull, inside, people, sky: scene.background, isTouch, thing, toast, log, setFlag, keep, objective, mapped: () => save.mapped });
+  buildDoors(); buildProps(); avatar = makeAvatar(SUITS[save.suit][1]); G = { $, S, P, W, scene, space, stars, hull, inside, people, sky: scene.background, isTouch, thing, toast, log, setFlag, keep, objective, unlock: () => { save.gold = true; store(); }, finale, mapped: () => save.mapped, cam, eye, dir, keys, save, store, panel, closePanel, el, avatar, colliders, rooms, spots, solids, setBoard, dance, firing, goOut, world, sprint: () => sprintK, bob: () => bob, suit: () => SUITS[save.suit][1], targets: getTargets }; setupVoyage(G); setupAction(G); avatar.zap.userData.level(up('zap')); setupFoes(G, Action); setupShip(G);
   inside.traverse((o) => { if (o.material && 'fog' in o.material) o.material.fog = false; }); people.add(avatar.group); wireUp(); if (W.powered) powerUp(true); showWorld(true); setupOnline(); setupGraphics();
   S.mode = 'menu'; $('load').hidden = true; $('menu').hidden = false; $('start').textContent = $('start').dataset.join ? 'Join the ship' : W.powered ? 'Continue' : 'Wake up'; $('start').focus();
   setupInstall({ button: $('getapp'), howTo, toast, canReload: () => S.mode === 'menu' || S.mode === 'load' });
-  document.body.classList.toggle('touch', isTouch);
-  if (TEST) window.game = { cam, has, setFlag, askJump, goOut, goIn, world, joinRealm, openRealms, scene, net, others, W, openCrew, shout, S, P, step, render, play, use, things, rooms, colliders, doors, keys, renderer, powerUp, save, hits, near: () => near, stick, setupGraphics }; else requestAnimationFrame((t) => { last = t; loop(t); });
+  $("vig").hidden = false; document.body.classList.toggle('touch', isTouch);
+  if (TEST) window.game = { cam, has, setFlag, askJump, goOut, goIn, world, joinRealm, openRealms, scene, net, others, W, openCrew, shout, S, P, step, render, play, use, things, rooms, colliders, doors, keys, renderer, G, Action, setBoard, dance, sprintTap: () => { sprintOn = !sprintOn; }, powerUp, save, hits, near: () => near, stick, setupGraphics }; else requestAnimationFrame((t) => { last = t; loop(t); });
 }
 boot();

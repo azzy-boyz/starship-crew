@@ -1,6 +1,7 @@
 // Other players: their astronauts, name tags and speech bubbles, plus the crew panel.
 import * as THREE from 'three';
 import { makeAvatar, SUITS } from './avatar.js';
+import { shadow } from './fx.js';
 import { net, sendMe, sendCrew, visit, tidyCode, showCode, REALMS, REALM_MAX, realmCount, joinRealm, mute } from './net.js';
 
 export const EMOTES = ['Hello!', 'Follow me!', 'Look at this!', 'Nice!', 'Wait for me!', 'Ready to go?'];
@@ -24,13 +25,13 @@ export function addOther(p, parent) {
 }
 export function removeOther(id) {
   const o = others.get(id); if (!o) return; drop(o.tag); drop(o.bubble); o.av.group.removeFromParent();
-  o.av.group.traverse((m) => { m.geometry?.dispose(); m.material?.dispose?.(); }); others.delete(id);
+  o.av.group.traverse((m) => { if (!m.geometry?.userData.keep) m.geometry?.dispose(); m.material?.dispose?.(); }); others.delete(id);
 }
 export function moveOther([id, ...v]) { const o = others.get(id); if (!o) return; o.buf.push([performance.now(), ...v]); if (o.buf.length > 20) o.buf.shift(); }
 export function emote(id, k) { const o = others.get(id); if (!o) return; drop(o.bubble); o.bubble = label(EMOTES[k], true); o.bubble.position.y = 2.32; o.av.group.add(o.bubble); o.bubbleT = 4; if (k === 0) o.av.wave(); }
 
 // Shown slightly in the past, so movement stays smooth when messages arrive unevenly.
-export function tickOthers(dt, out) {
+export function tickOthers(dt, out, ground) {
   const now = performance.now();
   for (const [id, o] of others) {
     const t = now - (net.crew.get(id)?.direct ? 150 : 330), b = o.buf; if (!b.length) continue; while (b.length > 2 && b[1][0] <= t) b.shift();
@@ -38,7 +39,7 @@ export function tickOthers(dt, out) {
     const first = !o.init, L = (i) => p[i] + (q[i] - p[i]) * k; o.init = true; o.av.group.visible = !!(o.flags & 4) === !!out; o.pos.set(L(1), L(2), L(3));
     const d = Math.atan2(Math.sin(q[4] - p[4]), Math.cos(q[4] - p[4])); o.av.group.rotation.y = p[4] + d * k; o.look = L(5); o.flags = q[6];
     const v = first || dt <= 0 ? 0 : Math.min(8, Math.hypot(o.pos.x - px, o.pos.z - pz) / dt); o.speed += (v - o.speed) * Math.min(1, dt * 10);
-    o.av.update(dt, o.speed, !!(o.flags & 1), o.look, !!(o.flags & 2)); if (o.bubble && (o.bubbleT -= dt) <= 0) { drop(o.bubble); o.bubble = null; }
+    const f = o.flags; o.av.update(dt, o.speed, { air: !!(f & 1), look: o.look, sit: !!(f & 2), board: !!(f & 8), aim: !!(f & 16), dance: !!(f & 32), jet: !!(f & 64), bit: !!(f & 128) }); if (o.av.group.visible && !(f & 2)) shadow(o.pos.x, f & 1 && ground ? ground(o.pos.x, o.pos.z) : o.pos.y, o.pos.z, 0.6, out ? ground : null); if (o.bubble && (o.bubbleT -= dt) <= 0) { drop(o.bubble); o.bubble = null; }
   }
 }
 

@@ -1,48 +1,73 @@
-// The astronaut you see in third-person view. Friends will use the same model later.
+// The astronaut: yours in third-person view, and everyone else's.
 import * as THREE from 'three';
-export const SUITS = [['Coral', '#ff6f52'], ['Sky', '#4d9bff'], ['Leaf', '#4fcf6a'], ['Sun', '#ffd04a'], ['Violet', '#a874ff'], ['Rose', '#ff7fb8']];
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { polish } from './fx.js';
+export const SUITS = [['Coral', '#ff6f52'], ['Sky', '#4d9bff'], ['Leaf', '#4fcf6a'], ['Sun', '#ffd04a'], ['Violet', '#a874ff'], ['Rose', '#ff7fb8'], ['Captain gold', '#ffb400']];
+
+const G = {}, rb = (w, h, d, r = 0.05, taper = 1) => { const k = [w, h, d, r, taper].join(); if (!G[k]) { const g = (G[k] = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2))), a = g.attributes.position; if (taper !== 1) { for (let i = 0; i < a.count; i++) { const t = 1 + (taper - 1) * (0.5 - a.getY(i) / h); a.setX(i, a.getX(i) * t); a.setZ(i, a.getZ(i) * t); } g.computeVertexNormals(); } g.userData.keep = true; } return G[k]; };
+const once = (k, f) => { if (!G[k]) { G[k] = f(); G[k].userData.keep = true; } return G[k]; };
+const flameM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#8fe3ff').multiplyScalar(1.6), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+
+// The zapper, also used in first person. Its colour shows how strong it is.
+export const ZAP = ['#8fe3ff', '#7dffb0', '#ffd04a', '#ff8fe0'];
+export function makeZapper(level = 0) {
+  const g = new THREE.Group(), M = (c) => polish(new THREE.MeshLambertMaterial({ color: c })), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; }, white = M('#f3f1ee'), dark = M('#34315a'), hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(ZAP[level]).multiplyScalar(1.5) });
+  add(rb(0.09, 0.12, 0.34, 0.035), white, 0, 0, -0.06); add(rb(0.07, 0.17, 0.09, 0.03), dark, 0, -0.12, 0.04); add(rb(0.05, 0.035, 0.2, 0.015), dark, 0, 0.068, -0.05);
+  for (let i = 0; i < 3; i++) add(once('ring' + i, () => new THREE.TorusGeometry(0.052 - i * 0.008, 0.009, 6, 16)), hot, 0, 0, -0.25 - i * 0.05); add(once('tip', () => new THREE.IcosahedronGeometry(0.026, 1)), hot, 0, 0, -0.38);
+  g.userData.level = (n) => hot.color.set(ZAP[n]).multiplyScalar(1.5); return g;
+}
+export function makeBoard(color) {
+  const g = new THREE.Group(), top = new THREE.Mesh(rb(0.5, 0.08, 1.7, 0.04), polish(new THREE.MeshLambertMaterial({ color }))), glow = new THREE.Mesh(rb(0.38, 0.05, 1.45, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color('#8fe3ff').multiplyScalar(1.6) })); glow.position.y = -0.05; g.add(top, glow);
+  const stripe = new THREE.Mesh(rb(0.12, 0.02, 1.5, 0.008), new THREE.MeshLambertMaterial({ color: '#ffffff' })); stripe.position.y = 0.045; g.add(stripe); g.userData.paint = top.material; return g;
+}
+// Bit, the little companion drone.
+export function makeBit() {
+  const g = new THREE.Group(), M = (c) => polish(new THREE.MeshLambertMaterial({ color: c })), b = new THREE.Mesh(once('bit', () => new THREE.SphereGeometry(0.15, 14, 10)), M('#f3f1ee')), v = new THREE.Mesh(rb(0.2, 0.11, 0.08, 0.04), new THREE.MeshBasicMaterial({ color: '#17305c' })); v.position.z = -0.115; g.add(b, v);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(once('biteye', () => new THREE.SphereGeometry(0.022, 8, 6)), new THREE.MeshBasicMaterial({ color: new THREE.Color('#8ff5ff').multiplyScalar(1.8) })); e.position.set(s * 0.045, 0.005, -0.155); g.add(e); const w = new THREE.Mesh(once('bitwing', () => new THREE.TorusGeometry(0.07, 0.016, 5, 14).rotateX(Math.PI / 2)), M('#ff6f52')); w.position.set(s * 0.21, 0.02, 0); g.add(w); }
+  return g;
+}
 
 export function makeAvatar(color) {
-  const g = new THREE.Group(), M = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
-  const suit = M(color), white = M('#f3f1ee'), dark = M('#34315a'), visor = new THREE.MeshBasicMaterial({ color: '#17305c' }), shine = new THREE.MeshBasicMaterial({ color: '#9fe6ff' });
-  const box = (p, m, w, h, d, x, y, z, taper = 1) => {
-    const b = new THREE.BoxGeometry(w, h, d); const a = b.attributes.position;
-    for (let i = 0; i < a.count; i++) if (a.getY(i) < 0) { a.setX(i, a.getX(i) * taper); a.setZ(i, a.getZ(i) * taper); }
-    const o = new THREE.Mesh(b, m); o.position.set(x, y, z); p.add(o); return o;
-  };
-  const body = new THREE.Group(); g.add(body);
-  box(body, white, 0.52, 0.56, 0.32, 0, 1.03, 0, 0.82); box(body, suit, 0.54, 0.14, 0.34, 0, 1.24, 0); box(body, dark, 0.45, 0.09, 0.29, 0, 0.77, 0);
-  box(body, suit, 0.2, 0.14, 0.05, 0, 1.03, -0.16); box(body, suit, 0.42, 0.5, 0.2, 0, 1.08, 0.25, 0.9); box(body, white, 0.26, 0.1, 0.05, 0, 1.18, 0.36);
-  const head = new THREE.Group(); head.position.y = 1.36; body.add(head);
-  const helm = new THREE.Mesh(new THREE.IcosahedronGeometry(0.265, 2), white); helm.position.y = 0.17; head.add(helm);
-  const vis = new THREE.Mesh(new THREE.IcosahedronGeometry(0.215, 2), visor); vis.scale.set(1.02, 0.78, 0.8); vis.position.set(0, 0.17, -0.12); head.add(vis);
-  const s = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.02), shine); s.position.set(-0.07, 0.25, -0.265); s.rotation.set(0.3, 0.3, 0.3); head.add(s);
-  for (const k of [-1, 1]) box(head, suit, 0.06, 0.15, 0.15, k * 0.265, 0.17, 0);
-  const limb = (x, y, up, w) => {
-    const top = new THREE.Group(); top.position.set(x, y, 0); body.add(top); box(top, white, w, up, w, 0, -up / 2, 0, 0.88);
-    const low = new THREE.Group(); low.position.y = -up; top.add(low); box(low, suit, w * 0.95, up * 0.95, w * 0.95, 0, -up / 2, 0, 0.9);
-    return { top, low };
-  };
-  const aL = limb(-0.34, 1.26, 0.27, 0.15), aR = limb(0.34, 1.26, 0.27, 0.15), lL = limb(-0.135, 0.76, 0.35, 0.19), lR = limb(0.135, 0.76, 0.35, 0.19);
-  for (const a of [aL, aR]) box(a.low, dark, 0.15, 0.12, 0.15, 0, -0.29, 0);
-  for (const l of [lL, lR]) box(l.low, dark, 0.2, 0.1, 0.3, 0, -0.35, -0.04);
-  let ph = 0, waveT = 0;
+  const g = new THREE.Group(), M = (c) => polish(new THREE.MeshLambertMaterial({ color: c }), { k: 0.55 });
+  const suit = M(color), white = M('#f3f1ee'), dark = M('#34315a'), visor = polish(new THREE.MeshLambertMaterial({ color: '#1d3f78', emissive: '#0d2348' }), { rim: '#9fe6ff', k: 1.6 }), shine = new THREE.MeshBasicMaterial({ color: '#d8f6ff' }), light = new THREE.MeshBasicMaterial({ color: new THREE.Color('#8fe3ff').multiplyScalar(1.5) });
+  const put = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
+  const tilt = new THREE.Group(), body = new THREE.Group(); g.add(tilt); tilt.add(body); const chest = new THREE.Group(); chest.position.y = 0.8; body.add(chest);
+  put(chest, rb(0.52, 0.56, 0.34, 0.13, 0.84), white, 0, 0.23, 0); put(chest, rb(0.55, 0.15, 0.37, 0.07), suit, 0, 0.42, 0); put(body, rb(0.44, 0.17, 0.31, 0.07), dark, 0, 0.77, 0);
+  put(chest, rb(0.24, 0.15, 0.06, 0.03), suit, 0, 0.21, -0.16); put(chest, once('led', () => new THREE.SphereGeometry(0.022, 8, 6)), light, -0.055, 0.22, -0.195); put(chest, once('led2', () => new THREE.SphereGeometry(0.022, 8, 6)), new THREE.MeshBasicMaterial({ color: new THREE.Color('#5dffb0').multiplyScalar(1.4) }), 0.0, 0.22, -0.195); put(chest, rb(0.05, 0.02, 0.02, 0.008), light, 0.062, 0.22, -0.193);
+  put(chest, rb(0.42, 0.5, 0.21, 0.08, 0.9), suit, 0, 0.27, 0.26); put(chest, rb(0.24, 0.09, 0.05, 0.02), white, 0, 0.38, 0.37); const flames = []; for (const s of [-1, 1]) { put(chest, once('noz', () => new THREE.CylinderGeometry(0.05, 0.075, 0.12, 10)), dark, s * 0.12, -0.03, 0.27); const f = put(chest, once('flame', () => new THREE.ConeGeometry(0.07, 0.42, 9).rotateX(Math.PI).translate(0, -0.2, 0)), flameM, s * 0.12, -0.08, 0.27); f.visible = false; flames.push(f); }
+  const head = new THREE.Group(); head.position.y = 0.56; chest.add(head); put(head, once('helm', () => new THREE.SphereGeometry(0.27, 22, 16)), white, 0, 0.17, 0); put(head, once('collar', () => new THREE.TorusGeometry(0.18, 0.045, 8, 20).rotateX(Math.PI / 2)), suit, 0, -0.03, 0);
+  const vis = put(head, once('vis', () => new THREE.SphereGeometry(0.22, 20, 14)), visor, 0, 0.17, -0.105); vis.scale.set(1.03, 0.8, 0.86); const s = put(head, once('shine', () => new THREE.SphereGeometry(0.03, 8, 6)), shine, -0.095, 0.245, -0.255); s.scale.set(1.7, 0.7, 0.4); s.rotation.z = 0.5;
+  for (const k of [-1, 1]) put(head, once('ear', () => new THREE.CylinderGeometry(0.075, 0.085, 0.06, 14).rotateZ(Math.PI / 2)), suit, k * 0.268, 0.17, 0); put(head, once('ant', () => new THREE.CylinderGeometry(0.008, 0.012, 0.2, 5)), dark, 0.27, 0.32, 0.02); put(head, once('bulb', () => new THREE.SphereGeometry(0.025, 8, 6)), light, 0.27, 0.43, 0.02);
+  const limb = (p, x, y, upLen, w) => { const top = new THREE.Group(); top.position.set(x, y, 0); p.add(top); put(top, rb(w, upLen + 0.06, w, w * 0.42, 0.88), white, 0, -upLen / 2, 0); const low = new THREE.Group(); low.position.y = -upLen; top.add(low); put(low, rb(w * 0.98, upLen, w * 0.98, w * 0.38, 0.9), suit, 0, -upLen / 2, 0); return { top, low }; };
+  const aL = limb(chest, -0.34, 0.46, 0.27, 0.16), aR = limb(chest, 0.34, 0.46, 0.27, 0.16), lL = limb(body, -0.135, 0.76, 0.35, 0.2), lR = limb(body, 0.135, 0.76, 0.35, 0.2);
+  for (const a of [aL, aR]) put(a.low, once('hand', () => new THREE.SphereGeometry(0.088, 12, 9)), dark, 0, -0.3, 0); for (const l of [lL, lR]) put(l.low, rb(0.2, 0.13, 0.32, 0.05), dark, 0, -0.35, -0.045);
+  const zap = makeZapper(); zap.position.set(0, -0.36, -0.02); zap.rotation.x = -Math.PI / 2; zap.visible = false; aR.low.add(zap); const board = makeBoard(color); board.visible = false; board.position.y = 0.16; tilt.add(board);
+  let ph = 0, waveT = 0, bit = null, T = Math.random() * 9, air0 = false, squash = 0, yaw0 = null, leanZ = 0;
+  const to = (o, v, mix, ax = 'x') => { o.rotation[ax] += (v - o.rotation[ax]) * mix; };
   return {
-    group: g, wave: () => { waveT = 2.2; }, setColor: (c) => suit.color.set(c),
-    update(dt, speed, air, look, sit) {
-      ph += dt * (3.2 + speed * 1.55) * (speed > 0.2 ? 1 : 0);
-      const k = Math.min(1, speed / 3.5), a = Math.sin(ph) * 0.62 * k, mix = 1 - Math.exp(-dt * 14);
-      const to = (o, v) => { o.rotation.x += (v - o.rotation.x) * mix; };
-      if (sit) { to(lL.top, 1.5); to(lR.top, 1.5); to(lL.low, -1.5); to(lR.low, -1.5); to(aL.top, 0.5); to(aR.top, 0.5); to(aL.low, 0.5); to(aR.low, 0.5); body.position.y = -0.3; }
-      else if (air) { to(lL.top, 0.7); to(lR.top, -0.1); to(lL.low, -0.9); to(lR.low, -0.5); to(aL.top, -0.5); to(aR.top, 0.5); }
+    group: g, zap, wave: () => { waveT = 2.2; }, setColor: (c) => { suit.color.set(c); board.userData.paint.color.set(c); },
+    // o: board, aim, dance, jet, look (pitch), sit, air, bit
+    update(dt, speed, o = {}) {
+      T += dt; const { air, look = 0, sit, board: ride, aim, dance, jet } = o, run = Math.max(0, Math.min(1, (speed - 4.6) / 2.6)), k = Math.min(1, speed / 3), mix = 1 - Math.exp(-dt * 13), slow = 1 - Math.exp(-dt * 7);
+      ph += dt * (4.6 + speed * 1.15) * (speed > 0.2 ? 1 : 0); const S = Math.sin(ph), C = Math.cos(ph), still = 1 - k;
+      if (air0 && !air) squash = 1; air0 = air; squash = Math.max(0, squash - dt * 4.5); const turn = yaw0 === null ? 0 : Math.atan2(Math.sin(g.rotation.y - yaw0), Math.cos(g.rotation.y - yaw0)) / Math.max(dt, 0.001); yaw0 = g.rotation.y; leanZ += (Math.max(-0.4, Math.min(0.4, turn * 0.05 * k * (ride ? 2 : 1))) - leanZ) * slow;
+      zap.visible = !!aim && !sit; board.visible = !!ride && !sit; flames.forEach((f, i) => { f.visible = !!jet; f.scale.y = 0.7 + Math.sin(T * 40 + i * 2) * 0.3; });
+      let y = 0, lean = 0, cy = 0, cz = 0, hz = 0;
+      if (sit) { for (const l of [lL, lR]) { to(l.top, 1.5, mix); to(l.low, -1.5, mix); } for (const a of [aL, aR]) { to(a.top, 0.5, mix); to(a.low, 0.5, mix); to(a.top, 0, mix, 'z'); } y = -0.3; }
+      else if (dance) { const b = T * 7.4, s1 = Math.sin(b / 2), m = Math.floor(T / 3.4) % 3; y = Math.abs(Math.sin(b / 2)) * 0.09 - 0.04; cy = s1 * 0.35; cz = s1 * 0.12; hz = -s1 * 0.2;
+        to(lL.top, 0.25 + s1 * 0.3, mix); to(lR.top, 0.25 - s1 * 0.3, mix); to(lL.low, -0.45 - s1 * 0.3, mix); to(lR.low, -0.45 + s1 * 0.3, mix);
+        if (m === 0) { to(aL.top, 2.5 + s1 * 0.4, mix); to(aR.top, 2.5 - s1 * 0.4, mix); to(aL.low, 0.4, mix); to(aR.low, 0.4, mix); } else if (m === 1) { to(aL.top, 1.2 + s1 * 0.8, mix); to(aR.top, 1.2 - s1 * 0.8, mix); to(aL.low, 1.4, mix); to(aR.low, 1.4, mix); } else { to(aL.top, s1 > 0 ? 2.8 : 0.3, mix); to(aR.top, s1 > 0 ? 0.3 : 2.8, mix); to(aL.low, 0.1, mix); to(aR.low, 0.1, mix); } to(aL.top, m === 1 ? 0 : -0.35, mix, 'z'); to(aR.top, m === 1 ? 0 : 0.35, mix, 'z'); }
+      else if (ride) { to(lL.top, 0.5, mix); to(lR.top, -0.25, mix); to(lL.low, -0.75, mix); to(lR.low, -0.45, mix); to(aL.top, 0.35 + Math.sin(T * 1.8) * 0.08, mix); to(aR.top, -0.3, mix); to(aL.low, 0.25, mix); to(aR.low, 0.3, mix); to(aL.top, -0.85, mix, 'z'); to(aR.top, 0.85, mix, 'z'); y = 0.2 + Math.sin(T * 3) * 0.03; cy = -0.7; lean = -0.12 * k; }
+      else if (air) { to(lL.top, jet ? 0.15 : 0.95, mix); to(lR.top, jet ? -0.1 : 0.05, mix); to(lL.low, jet ? -0.3 : -1.15, mix); to(lR.low, -0.6, mix); to(aL.top, -0.35, mix); to(aR.top, 0.35, mix); to(aL.low, 0.5, mix); to(aR.low, 0.5, mix); to(aL.top, -0.75, mix, 'z'); to(aR.top, 0.75, mix, 'z'); lean = -0.1 - run * 0.15; }
       else {
-        to(lL.top, a); to(lR.top, -a); to(lL.low, -Math.max(0, -Math.cos(ph)) * 0.95 * k); to(lR.low, -Math.max(0, Math.cos(ph)) * 0.95 * k);
-        to(aL.top, -a * 0.9); to(aR.top, a * 0.9); to(aL.low, 0.25 + k * 0.5); to(aR.low, 0.25 + k * 0.5);
-        body.position.y = Math.abs(Math.cos(ph)) * 0.045 * k + Math.sin(performance.now() / 700) * 0.006;
+        const A = 0.6 + run * 0.42; to(lL.top, S * A * k + run * 0.12, mix); to(lR.top, -S * A * k + run * 0.12, mix); to(lL.low, -(Math.max(0, C) * (0.95 + run * 0.75) + 0.08) * k, mix); to(lR.low, -(Math.max(0, -C) * (0.95 + run * 0.75) + 0.08) * k, mix);
+        const br = Math.sin(T * 1.7) * 0.03 * still; to(aL.top, -S * A * 0.95 * k + br, mix); to(aR.top, S * A * 0.95 * k - br, mix); to(aL.low, 0.22 + k * 0.35 + run * 0.95, mix); to(aR.low, 0.22 + k * 0.35 + run * 0.95, mix); to(aL.top, -0.07 - br * 0.6, mix, 'z'); to(aR.top, 0.07 + br * 0.6, mix, 'z');
+        y = Math.abs(C) * (0.045 + run * 0.06) * k + Math.sin(T * 1.7) * 0.008 * still - squash * 0.12; cy = S * (0.1 + run * 0.14) * k; cz = Math.sin(T * 0.6) * 0.02 * still; lean = -(0.05 + run * 0.24) * k; hz = Math.sin(T * 0.43) * 0.05 * still;
       }
-      if (waveT > 0) { waveT -= dt; aR.top.rotation.x = 2.7; aR.low.rotation.x = 0.3; aR.top.rotation.z = Math.sin(waveT * 11) * 0.35; } else aR.top.rotation.z = 0;
-      if (!sit) body.position.y = Math.max(body.position.y, 0);
-      body.rotation.x = -0.09 * k; head.rotation.x = look * 0.6;
+      if (aim && !sit && !dance) { to(aR.top, 1.45 + look, 0.6); to(aR.low, 0.08, 0.6); to(aR.top, 0, 0.6, 'z'); if (!ride) { to(aL.top, 1.25 + look, 0.5); to(aL.low, 0.5, 0.5); to(aL.top, 0.55, 0.5, 'z'); cy *= 0.2; } }
+      if (waveT > 0) { waveT -= dt; aR.top.rotation.x = 2.7; aR.low.rotation.x = 0.3; aR.top.rotation.z = 0.2 + Math.sin(waveT * 11) * 0.35; }
+      body.position.y += (y - body.position.y) * Math.min(1, dt * 24); tilt.rotation.z = leanZ; tilt.rotation.x += (lean - tilt.rotation.x) * slow; to(chest, cy, slow, 'y'); to(chest, cz, slow, 'z'); to(head, look * 0.6 - lean * 0.7, mix); to(head, -cy * 0.8 + Math.sin(T * 0.37) * 0.22 * still * (sit || dance ? 0 : 1), slow, 'y'); to(head, hz, slow, 'z'); const q = 1 - squash * 0.08; body.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
+      if (!!o.bit !== !!bit) { if (o.bit) { bit = makeBit(); g.add(bit); } else { bit.removeFromParent(); bit = null; } } if (bit) { bit.position.set(0.62 + Math.sin(T * 0.8) * 0.08, 1.75 + Math.sin(T * 2.1) * 0.08, 0.25); bit.rotation.set(Math.sin(T * 1.3) * 0.1, Math.sin(T * 0.7) * 0.5, 0); }
     },
   };
 }

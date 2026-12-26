@@ -209,6 +209,15 @@ export function furnish() {
   spots.box = [6.6, 0.9, 1.1];
   for (let i = 0; i < 14; i++) K.box(5.9 + 0.35 * i, 0.004, 3.1, 0.2, 0.012, 0.16, '#ffcc33', { thin: true });
 
+  K.box(2.65, 0, 7.05, 0.85, 0.9, 1.5, '#5e6f96', { solid: true }); K.box(2.65, 0.9, 7.05, 0.95, 0.07, 1.6, '#f4efe2', {}); K.box(2.3, 1.15, 7.05, 0.06, 0.9, 1.5, '#3f4f78', { thin: true }); K.box(2.36, 1.95, 7.05, 0.05, 0.06, 1.4, '#8fe3ff', { glow: 1.5 });
+  for (let i = 0; i < 4; i++) K.box(2.35, 1.3 + (i % 2) * 0.25, 6.5 + i * 0.36, 0.05, 0.3, 0.07, ['#ff6f52', '#ffd04a', '#4fcf6a', '#4d9bff'][i], { thin: true }); K.box(2.75, 0.97, 6.7, 0.35, 0.18, 0.3, '#ff6f52', { ry: 0.3, thin: true }); K.cyl(2.7, 0.97, 7.4, 0.1, 0.12, 0.22, '#7dffb0', { glow: 1.1 });
+  spots.bench = [2.8, 1.1, 7.05]; K.box(4.4, 0, 2.2, 0.5, 1.0, 0.4, '#5e6f96', { solid: true }); K.box(4.4, 1.0, 2.2, 0.56, 0.06, 0.5, '#f4efe2', {}); K.cyl(4.4, 1.06, 2.2, 0.13, 0.13, 0.05, '#ff5d5d', { glow: 1.5 }); spots.range = [4.4, 1.15, 2.2];
+  // ---- jukebox, arcade machine and trophy shelf
+  G.box(6.1, 0, -5.55, 1.1, 1.5, 0.6, '#8f4fc0', { solid: true }); G.shape(new THREE.CylinderGeometry(0.55, 0.55, 0.6, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), 6.1, 1.5, -5.55, '#8f4fc0', {}); G.box(6.1, 0.75, -5.87, 0.8, 0.5, 0.04, '#ffd04a', { glow: 1.1 }); G.box(6.1, 0.2, -5.87, 0.8, 0.4, 0.03, '#2a2350', { thin: true }); for (const [i, c] of ['#ff5fa2', '#5dffb0', '#35d6ff'].entries()) G.box(5.8 + i * 0.3, 1.4, -5.87, 0.18, 0.18, 0.04, c, { glow: 1.5 }); for (const s of [-1, 1]) G.box(6.1 + s * 0.52, 0.1, -5.86, 0.07, 1.5, 0.06, '#ff8fd0', { glow: 1.5 });
+  spots.jukebox = [6.1, 1.2, -5.8];
+  O.box(-4.3, 0, -4.45, 0.9, 1.95, 0.7, '#3f6fd8', { solid: true }); O.box(-4.3, 1.62, -4.06, 0.8, 0.24, 0.05, '#ffd04a', { glow: 1.4 }); O.box(-4.3, 0.95, -3.95, 0.86, 0.08, 0.34, '#2a2350', { thin: true }); O.cyl(-4.5, 1.03, -3.95, 0.02, 0.02, 0.12, '#ffffff', { thin: true }); O.shape(new THREE.IcosahedronGeometry(0.05, 1), -4.5, 1.18, -3.95, '#ff5d5d', { thin: true }); for (const i of [0, 1]) O.cyl(-4.2 + i * 0.15, 1.03, -3.95, 0.04, 0.04, 0.03, ['#5dffb0', '#ffd04a'][i], { glow: 1.4 }); screens.push({ x: -4.3, y: 1.33, z: -4.07, w: 0.7, h: 0.5, kind: 'radar' }); spots.arcade = [-4.3, 1.3, -4.0];
+  for (const y of [0.7, 1.3, 1.9]) O.box(-4.3, y, -0.4, 2.7, 0.05, 0.4, '#a98bf0', {}); for (const s of [-1, 1]) O.box(-4.3 + s * 1.35, 0.5, -0.4, 0.06, 1.9, 0.42, '#2a2350', {}); O.collide(-4.3, 1.4, -0.4, 2.7, 1.9, 0.5); O.box(-4.3, 2.36, -0.4, 2.6, 0.03, 0.1, '#ffe06a', { glow: 1.4 }); spots.shelf = [-4.3, 1.4, -0.5];
+
   // ---- Engine room
   E.cyl(0, 0, 21.5, 2.7, 2.5, 0.4, '#5c5678', { sides: 16, solid: true }); E.cyl(0, 0.4, 21.5, 1.9, 1.5, 0.7, '#33304a', { sides: 12, solid: true });
   E.cyl(0, 5.6, 21.5, 1.5, 2.2, 1.4, '#33304a', { sides: 12 }); E.collide(0, 3, 21.5, 2.2, 6, 2.2);

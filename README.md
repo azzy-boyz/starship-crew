@@ -1,6 +1,10 @@
 # Starship Crew
 
-A 3D spaceship game that runs on computers and phones, and works with no internet once it's installed. Wake up on a dark ship, find the power cells, restart the reactor and follow a strange signal. Then fly to Verdant Hollow, a jungle that glows at night, with a quest and a secret.
+A 3D spaceship game that runs on computers and phones, and works with no internet once it's installed. Wake up on a dark ship, find the power cells, restart the reactor and follow a strange signal. Then fly to three worlds: Verdant Hollow, a jungle that glows at night, Cinder Reach, a land of lava and old machines, and Frostfall, a frozen sea with a city underneath. Each has a quest, a secret and a piece of one big mystery.
+
+There is plenty to do along the way: zap troublemakers and bosses, ride a hoverboard, fire yourself out of star cannons, race through rings, open chests, tame pets and go fishing. Spend the stardust you find at the workbench in the Cargo Bay.
+
+On a computer: W A S D to walk, Shift to sprint, F or click to zap, H for the hoverboard, E to use things, V to see your astronaut. On a phone, use the buttons on the screen.
 
 Open the game's web page and press **Get the app**. On an iPhone, open it in Safari, tap Share, then **Add to Home Screen**. Installed copies update themselves.
 

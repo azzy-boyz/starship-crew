@@ -37,7 +37,7 @@ h2{margin:0 0 12px;font-size:28px;line-height:1.1}
 #panel.side .card{width:min(300px,100%)}
 label{display:grid;grid-template-columns:1fr 1.3fr;align-items:center;gap:14px;min-height:46px}
 input[type=range]{width:100%;accent-color:var(--hot)}
-select{background:var(--mid);border:0;border-radius:10px;padding:10px;width:100%}
+#menu .keys{margin-top:18px;gap:2px 16px}select{background:var(--mid);border:0;border-radius:10px;padding:10px;width:100%}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 .worlds{display:grid;gap:8px;margin-bottom:14px}
 .world{display:flex;align-items:center;gap:14px;text-align:left;padding:8px 16px}
@@ -76,15 +76,31 @@ input:not([type=range]){font:inherit;font-size:17px;color:inherit;background:#12
 #bjump,#buse{width:76px;height:76px;border-radius:50%;right:22px;bottom:28px}
 #touch #buse{right:108px;bottom:62px;background:var(--hot);color:#2a0f1c;font-weight:700}
 #bview{right:78px;top:16px;width:64px;height:48px}#bpause{right:16px;top:16px;width:54px;height:48px}
-@media(max-width:600px){.codeform{grid-template-columns:1fr 1fr}.codeform input{grid-column:1/-1}.shouts{grid-template-columns:1fr 1fr}#menu{align-items:flex-end;background:linear-gradient(0deg,#120b30f2,#120b3000 75%);padding:22px 22px 30px}#info{max-width:calc(100vw - 250px)}#room{font-size:21px}#goal{font-size:15px}#toast{bottom:27%}#panel.side{align-items:flex-end;justify-content:center;padding:16px}}
-@media(max-height:480px){.worlds{grid-template-columns:1fr 1fr;margin-bottom:8px}.world{padding:6px 12px;gap:10px}.card .info,.card .note{margin:6px 0}#menu p{font-size:16px;margin-bottom:12px}.keys{margin-top:12px;font-size:14px}h1{font-size:46px}.card{padding:16px 20px}#goal{font-size:14px}#toast{bottom:6%;font-size:17px;max-width:48vw}}
+@media(max-width:600px){.codeform{grid-template-columns:1fr 1fr}.codeform input{grid-column:1/-1}.shouts{grid-template-columns:1fr 1fr}#menu{align-items:flex-end;background:linear-gradient(0deg,#120b30f2,#120b3000 75%);padding:22px 22px 30px}#info{max-width:calc(100vw - 250px)}#room{font-size:21px}#goal{font-size:15px}#toast{bottom:33%}#panel.side{align-items:flex-end;justify-content:center;padding:16px}}
+@media(max-height:480px){.worlds{grid-template-columns:1fr 1fr;margin-bottom:8px}.world{padding:6px 12px;gap:10px}.card .info,.card .note{margin:6px 0}#menu p{font-size:16px;margin-bottom:12px}.keys{margin-top:12px;font-size:14px}h1{font-size:46px}.card{padding:16px 20px}#goal{font-size:14px}#toast{bottom:6%;font-size:17px;max-width:38vw}.touch #toast{left:45%}}
+#stat{display:flex;align-items:center;gap:5px;margin:8px 0 0;font-weight:700;font-size:18px}#hearts{display:flex;gap:4px;margin-right:10px}
+#hearts i{width:20px;height:18px;background:#ff5f7a;clip-path:path('M10 18C4 13 0 10 0 5.5 0 2 2.5 0 5.2 0 7.3 0 9 1.200 10 3 11 1.200 12.700 0 14.800 0 17.500 0 20 2 20 5.500 20 10 16 13 10 18Z')}#hearts i.off{background:#ffffff40}
+#stat b{width:13px;height:20px;background:#7fdcff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}#dust.bump{animation:bump .25s}@keyframes bump{40%{transform:scale(1.35)}}
+#task{position:absolute;left:50%;top:18px;transform:translateX(-50%);font-size:26px;font-weight:700;white-space:pre;font-variant-numeric:tabular-nums}
+#foe{position:absolute;left:50%;top:62px;transform:translateX(-50%);width:min(280px,60vw);text-align:center;font-weight:700}#foe div{height:10px;border-radius:5px;background:#120b30b0;overflow:hidden;margin-top:4px}#foebar{display:block;height:100%;width:100%;background:#ff5f7a;transition:width .15s}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 560px 260px at 0 0,#0d092290,#0d092200),radial-gradient(ellipse at center,#0000 58%,#0d092260 100%)}#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#ff2a4a20 30%,#ff2a4ac0 100%)}#hurt.on{animation:hurt .55s}@keyframes hurt{0%{opacity:.9}100%{opacity:0}}
+#hints{position:absolute;right:22px;bottom:18px;display:flex;gap:16px;font-size:15px}#hints b{background:var(--deep);border-radius:7px;padding:2px 9px;margin-right:6px}.touch #hints{display:none}
+.arcade{display:block;width:100%;max-width:340px;margin:0 auto 12px;border-radius:12px;touch-action:none}button:disabled{opacity:.5;cursor:default}
+#touch #bzap{width:76px;height:76px;border-radius:50%;right:22px;bottom:116px;background:#2f8fb8e0;font-weight:700}#touch #brun{width:66px;height:66px;border-radius:50%;right:110px;bottom:150px}#touch #bboard{width:58px;height:58px;border-radius:50%;right:28px;bottom:204px;font-size:15px}#touch button.sel{background:#ffd04a;color:#2a0f1c}
+@media(max-height:480px){#touch #bboard{right:192px;bottom:28px}#touch #brun{right:112px;bottom:142px;width:60px;height:60px}#touch #bzap{bottom:112px}}
+@media(max-width:1100px){#foe{left:auto;right:22px;top:80px;transform:none;width:min(240px,34vw)}}@media(min-width:601px) and (max-width:1100px){#info{max-width:min(280px,34vw)}#task{font-size:22px}}
+@media(max-width:600px){#task{top:206px;font-size:22px}#foe{left:50%;right:auto;top:242px;transform:translateX(-50%);width:60vw}}
+#menu{overflow:auto}#menu>div{margin:auto 0}@media(max-width:600px){#menu>div{margin:auto 0 0}}@media(max-height:480px){#menu .keys.pc{display:none}}
+body:has(#panel:not([hidden])) #toast{bottom:auto;top:8px}
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="-1"></canvas>
-<div id="fade"></div>
+<div id="vig"></div><div id="hurt"></div><div id="fade"></div>
 <div id="hud" hidden>
-  <div id="info"><div id="room"></div><p id="goal"></p><p id="aboard"></p></div>
+  <div id="info"><div id="room"></div><p id="goal"></p><p id="aboard"></p><div id="stat"><span id="hearts"></span><b></b><span id="dust">0</span></div></div>
+  <div id="task" hidden></div><div id="foe" hidden><span id="foename"></span><div><i id="foebar"></i></div></div>
+  <div id="hints"><span><b>Shift</b>Sprint</span><span id="hz"><b>F</b>Zap</span><span id="hb"><b>H</b>Hoverboard</span></div>
   <div id="dot"></div>
   <div id="prompt"><b class="pc">E</b><span id="ptext"></span></div>
   <div id="news" hidden>Crew news<b class="pc">C</b></div>
@@ -92,14 +108,14 @@ input:not([type=range]){font:inherit;font-size:17px;color:inherit;background:#12
 <div id="toast" role="status"></div>
 <div id="touch" hidden>
   <div id="stick"><div id="knob"></div></div>
-  <button id="buse" hidden>Use</button><button id="bjump">Jump</button><button id="bcrew" hidden>Crew</button><button id="bview">View</button><button id="bpause" aria-label="Pause">II</button>
+  <button id="buse" hidden>Use</button><button id="bjump">Jump</button><button id="bzap" hidden>Zap</button><button id="brun">Sprint</button><button id="bboard" hidden>Board</button><button id="bcrew" hidden>Crew</button><button id="bview">View</button><button id="bpause" aria-label="Pause">II</button>
 </div>
 <div id="menu" hidden><div>
   <h1>Starship Crew</h1>
   <p>Your ship has gone dark in the middle of nowhere. Get up, look around and bring it back to life.</p>
   <label id="namebox" hidden>Your name<input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Crewmate"></label><div class="row"><button id="start" class="main">Wake up</button><button id="realms" hidden>Online realms</button><button id="getapp" hidden>Get the app</button></div>
-  <dl class="keys pc"><dt>W A S D</dt><dd>Walk (hold Shift to run)</dd><dt>Mouse</dt><dd>Look around</dd><dt>E or click</dt><dd>Use things</dd><dt>Space</dt><dd>Jump</dd><dt>V</dt><dd>See your astronaut</dd><div id="crewkey" hidden><dt>C</dt><dd>Crew and friends</dd></div></dl>
-  <dl class="keys mob"><dt>Left thumb</dt><dd>Walk (push far to run)</dd><dt>Right thumb</dt><dd>Look around</dd></dl>
+  <dl class="keys pc"><dt>W A S D</dt><dd>Walk (hold Shift to sprint)</dd><dt>Mouse</dt><dd>Look around</dd><dt>E</dt><dd>Use things</dd><dt>Click or F</dt><dd>Fire your zapper</dd><dt>Space</dt><dd>Jump</dd><dt>H</dt><dd>Hoverboard, on worlds</dd><dt>V, B</dt><dd>See your astronaut, dance</dd><div id="crewkey" hidden><dt>C</dt><dd>Crew and friends</dd></div></dl>
+  <dl class="keys mob"><dt>Left thumb</dt><dd>Walk (tap Sprint to run)</dd><dt>Right thumb</dt><dd>Look around</dd></dl>
 </div></div>
 <div id="pause" hidden><div class="card">
   <h2>Paused</h2>
