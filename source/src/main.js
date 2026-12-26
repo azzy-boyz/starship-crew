@@ -198,7 +198,7 @@ function panel(title, build) {
 }
 function closePanel() { $('panel').hidden = true; $('panel').className = ''; closeCrew(); if (S.locker) sendProfile(); S.locker = false; watchRealms(false); if (S.back === 'menu') { S.back = null; S.mode = 'menu'; return; } play(); }
 const el = (t, txt, cls) => { const e = document.createElement(t); if (txt) e.textContent = txt; if (cls) e.className = cls; return e; };
-const howTo = (steps) => { const from = S.mode; panel('Get the app', (b) => { const l = el('ol'); steps.forEach((s) => l.append(el('li', s))); b.append(l); }); S.back = from; };
+const howTo = (steps, plain) => { const from = S.mode; panel('Get the app', (b) => { const l = el(plain ? 'div' : 'ol'); steps.forEach((s) => l.append(el(plain ? 'p' : 'li', s))); b.append(l); }); S.back = from; };
 const log = (title, paras) => panel(title, (b) => paras.forEach((p) => b.append(el('p', p))));
 const WORLDS = [['Verdant Hollow', '#5dffb0', 'A jungle that glows at night. The trees rearrange themselves when nobody is watching.'], ['Cinder Reach', '#ff7a59', 'Rivers of lava and an old mine. The machines inside are still running.'], ['Frostfall', '#9fe6ff', 'A frozen sea with a city under the ice. Its lights came on last week.'], ['Unknown signal', '#ff8fe0', 'Four slow notes, repeating. The map says it is very far away. The map also says it is here.']];
 function starMap() {

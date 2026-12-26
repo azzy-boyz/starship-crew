@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const js = buildSync({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', target: 'es2021', write: false }).outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-const head = `<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+const head = `<script>window.installOffer={ask:null};addEventListener("beforeinstallprompt",function(e){e.preventDefault();installOffer.ask=e});</script><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Starship Crew"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0d0922">
 <style>#hud,#touch,#menu,#pause,#panel{box-sizing:border-box;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#menu,#pause,#panel{inset:0;padding-left:max(5vw,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));padding-bottom:max(22px,env(safe-area-inset-bottom))}</style>
 </head>`;
@@ -14,7 +14,7 @@ html = html.replace('<html lang="en">', `<html lang="en" data-v="${V}">`);
 rmSync('site', { recursive: true, force: true }); mkdirSync('site'); cpSync('icons', 'site', { recursive: true });
 writeFileSync('site/index.html', html); writeFileSync('site/.nojekyll', '');
 const icon = (n, s, purpose) => ({ src: `icon-${n}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose });
-writeFileSync('site/manifest.webmanifest', JSON.stringify({ id: '/starship-crew/', name: 'Starship Crew', short_name: 'Starship', description: 'Explore a big spaceship and solve its mystery', start_url: './', scope: './', display: 'standalone', background_color: '#0d0922', theme_color: '#0d0922', categories: ['games'], icons: [icon(192, 192, 'any'), icon(512, 512, 'any'), icon('mask', 512, 'maskable')] }, null, 1));
+writeFileSync('site/manifest.webmanifest', JSON.stringify({ id: '/starship-crew/', name: 'Starship Crew', short_name: 'Starship', description: 'Explore a big spaceship and solve its mystery', start_url: './', scope: './', display: 'standalone', background_color: '#0d0922', theme_color: '#0d0922', categories: ['games'], related_applications: [{ platform: 'webapp', url: 'manifest.webmanifest', id: 'https://azzy-boyz.github.io/starship-crew/' }], icons: [icon(192, 192, 'any'), icon(512, 512, 'any'), icon('mask', 512, 'maskable')] }, null, 1));
 writeFileSync('site/sw.js', `// Keeps the game on the device so it opens with no internet, and swaps in new versions
 const V = '${V}', C = 'starship-' + V;
 self.addEventListener('install', (e) => e.waitUntil((async () => {

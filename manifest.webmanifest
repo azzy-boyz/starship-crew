@@ -11,6 +11,13 @@
  "categories": [
   "games"
  ],
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "manifest.webmanifest",
+   "id": "https://azzy-boyz.github.io/starship-crew/"
+  }
+ ],
  "icons": [
   {
    "src": "icon-192.png",
