@@ -91,6 +91,7 @@ input:not([type=range]){font:inherit;font-size:17px;color:inherit;background:#12
 @media(max-width:1100px){#foe{left:auto;right:22px;top:80px;transform:none;width:min(240px,34vw)}}@media(min-width:601px) and (max-width:1100px){#info{max-width:min(280px,34vw)}#task{font-size:22px}}
 @media(max-width:600px){#task{top:206px;font-size:22px}#foe{left:50%;right:auto;top:242px;transform:translateX(-50%);width:60vw}}
 #menu{overflow:auto}#menu>div{margin:auto 0}@media(max-width:600px){#menu>div{margin:auto 0 0}}@media(max-height:480px){#menu .keys.pc{display:none}}
+#ver{margin-top:10px;font-size:14px;color:#a99bd6}
 body:has(#panel:not([hidden])) #toast{bottom:auto;top:8px}
 </style>
 </head>
@@ -116,6 +117,7 @@ body:has(#panel:not([hidden])) #toast{bottom:auto;top:8px}
   <label id="namebox" hidden>Your name<input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Crewmate"></label><div class="row"><button id="start" class="main">Wake up</button><button id="realms" hidden>Online realms</button><button id="getapp" hidden>Get the app</button></div>
   <dl class="keys pc"><dt>W A S D</dt><dd>Walk (hold Shift to sprint)</dd><dt>Mouse</dt><dd>Look around</dd><dt>E</dt><dd>Use things</dd><dt>Click or F</dt><dd>Fire your zapper</dd><dt>Space</dt><dd>Jump</dd><dt>H</dt><dd>Hoverboard, on worlds</dd><dt>V, B</dt><dd>See your astronaut, dance</dd><div id="crewkey" hidden><dt>C</dt><dd>Crew and friends</dd></div></dl>
   <dl class="keys mob"><dt>Left thumb</dt><dd>Walk (tap Sprint to run)</dd><dt>Right thumb</dt><dd>Look around</dd></dl>
+  <div id="ver"></div>
 </div></div>
 <div id="pause" hidden><div class="card">
   <h2>Paused</h2>

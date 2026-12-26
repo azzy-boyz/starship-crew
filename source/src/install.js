@@ -20,9 +20,10 @@ export function setupInstall({ button, howTo, canReload, toast }) {
       howTo(steps());
     } catch { howTo(steps()); } finally { busy = false; }
   };
+  const tag = document.getElementById('ver'); if (tag) tag.textContent = `Version ${document.documentElement.dataset.v.split('-')[0]}`;
   const had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').then((r) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (canReload()) location.reload(); else toast('A new version is ready. It opens next time you start the game.'); });
+  navigator.serviceWorker.register('sw.js').then((r) => { const look = () => { if (!document.hidden) r.update().catch(() => {}); }; look(); setInterval(look, 300000); document.addEventListener('visibilitychange', look); }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || navigator.serviceWorker.controller === null) return; const now = document.documentElement.dataset.v; fetch('./', { cache: 'no-cache' }).then((r) => r.text()).then((t) => { if (t.includes(`data-v="${now}"`)) return; if (canReload()) location.reload(); else toast('A new version is ready. It opens next time you start the game.'); }).catch(() => {}); });
 }
 
 const UA = navigator.userAgent, ANDROID = /Android/.test(UA), IOS = /iPhone|iPad|iPod/.test(UA) || (/Mac/.test(UA) && navigator.maxTouchPoints > 1);

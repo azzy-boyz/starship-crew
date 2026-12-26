@@ -26,6 +26,9 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('starship-') && n !== C).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
-self.addEventListener('fetch', (e) => { if (e.request.method === 'GET' && new URL(e.request.url).origin === location.origin) e.respondWith(caches.open(C).then(async (c) => (await c.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true })) || fetch(e.request))); });
+// Opening the game asks the internet for the newest page first, and uses the saved one if there is no answer in time
+const newest = () => new Promise((ok, no) => { setTimeout(no, 4000); fetch('./', { cache: 'no-cache' }).then((r) => (r.ok ? ok(r) : no()), no); });
+self.addEventListener('fetch', (e) => { if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return; const nav = e.request.mode === 'navigate';
+  const saved = () => caches.open(C).then((c) => c.match(nav ? './' : e.request, { ignoreSearch: true })).then((r) => r || fetch(e.request)); e.respondWith(nav ? newest().catch(saved) : saved()); });
 `);
 console.log(V);
