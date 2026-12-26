@@ -17,6 +17,7 @@ import * as audio from './audio.js';
 const { sfx } = audio;
 
 const END = new THREE.Color('#bfe8ff'); const MAKE = { verdant: makeVerdant, cinder: makeCinder, frost: makeFrost, echo: makeEcho, home: makeHome }, built = {}, Q = {}, safe = new THREE.Vector3();
+const mark = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 130, 14, 1, true).translate(0, 65, 0), new THREE.MeshBasicMaterial({ color: '#ffd04a', transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); mark.visible = false;
 let G, V = null, warp = null, zoneName = '', safeT = 0;
 export const has = (k) => !!G.W.flags[k];
 export const world = () => V;
@@ -31,7 +32,7 @@ export function setupVoyage(game) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` });
-  warp = new THREE.Mesh(new THREE.CylinderGeometry(46, 46, 620, 60, 1, true).rotateX(Math.PI / 2), M); warp.visible = false; warp.frustumCulled = false; G.scene.add(warp);
+  warp = new THREE.Mesh(new THREE.CylinderGeometry(46, 46, 620, 60, 1, true).rotateX(Math.PI / 2), M); warp.visible = false; warp.frustumCulled = false; G.scene.add(warp, mark);
 }
 
 function build(loc) {
@@ -50,7 +51,7 @@ export function place(menu) {
 }
 const blink = () => { const f = G.$('fade'); f.style.transition = 'none'; f.classList.add('on'); void f.offsetWidth; f.style.transition = ''; setTimeout(() => f.classList.remove('on'), 120); };
 export function goOut(quiet) { const { S, P } = G; build(G.W.loc); P.fly = null; P.flop = null; clearShots(); S.out = true; S.seat = null; const a = Math.random() * 1.6 - 0.8; P.pos.set(LIFT[0] + 3.2 * Math.cos(a), GROUND, 3.2 * Math.sin(a)); P.vel.set(0, 0, 0); P.yaw = P.face = -Math.PI / 2; P.pitch = 0; zoneName = ''; safe.copy(P.pos); if (!quiet) { blink(); sfx.air(); } place(); G.objective(); }
-export function goIn(quiet) { const { S, P } = G; S.out = false; P.fly = null; P.flop = null; V?.stuff?.drop(); V?.leave?.(); G.setBoard(false); clearLoot(); clearShots(); V?.x?.stop(); P.pos.set(6.3, 0, -2.5); P.vel.set(0, 0, 0); P.yaw = P.face = Math.PI / 2; P.pitch = 0; S.room = ''; if (!quiet) { blink(); sfx.air(); } place(); G.objective(); }
+export function goIn(quiet) { const { S, P } = G; S.out = false; P.fly = null; P.flop = null; V?.stuff?.drop(); V?.leave?.(); Q[G.W.loc]?.leave?.(); mark.visible = false; G.setBoard(false); clearLoot(); clearShots(); V?.x?.stop(); P.pos.set(6.3, 0, -2.5); P.vel.set(0, 0, 0); P.yaw = P.face = Math.PI / 2; P.pitch = 0; S.room = ''; if (!quiet) { blink(); sfx.air(); } place(); G.objective(); }
 
 // ---------- jumping
 export function askJump(to) { const { S, W } = G; if (S.jump || W.loc === to) return; const no = shut(to); if (no) return G.toast(no); jump(to); }
@@ -73,14 +74,20 @@ export function arrive(loc) { G.S.jump = null; G.W.loc = loc; if (loc === 'space
 
 export function goal() {
   const { W, S } = G; if (S.jump) return `Jumping to ${LABEL[S.jump.to]}.`;
-  if (W.loc !== 'space') return W.loc === 'home' ? 'Welcome home! Play games, visit the shop, and look for golden eggs.' : Q[W.loc]?.goal() || ''; if (online()) return 'Every world is unlocked. Open the map to fly anywhere, or fast travel to a friend.'; if (has('e.done')) return 'The ship knows its way home. Every world is open, so go and explore.';
+  if (W.loc !== 'space') return W.loc === 'home' ? 'Welcome home! Play games, visit the shop, and look for golden eggs.' : Q[W.loc]?.goal() || ''; if (online()) return 'Every world is unlocked. Open the map to fly anywhere, or fast travel to a friend.'; if (has('e.done')) { const l = quests.TALES.filter(([, , p]) => !has(p[p.length - 1][0])).map(([w]) => LABEL[w]); return l.length ? `New quests are waiting on ${l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0]}.` : 'The ship knows its way home. Every world is open, so go and explore.'; }
   if (has('f.heart') && !has('f.done')) return 'Take the Frost Pearl to the star map, on the Bridge.'; if ((has('v.heart') && !has('v.done')) || (has('c.heart') && !has('c.done'))) return 'Put what you found in the reactor, in the Engine Room.';
   if (!has('v.done')) return 'Set a course for Verdant Hollow on the star map, on the Bridge. Or start at your home world, Wobbleton.'; if (!has('c.done')) return 'Set a course for Cinder Reach on the star map.'; if (!has('f.done')) return 'Set a course for Frostfall on the star map.';
   if (pieces() === 3) return 'The map is whole. Follow the Unknown Signal on the star map.'; const at = [['v.box', 'Verdant Hollow'], ['c.map', 'Cinder Reach'], ['f.map', 'Frostfall']].filter(([k]) => !has(k)).map(([, n]) => n); return `A secret is still hidden on ${at.join(' and ')}. You have ${pieces()} of 3 map pieces.`;
 }
 
+// which part of the quest you are on, for the panel in the corner
+export function part() { const q = V && G.W.loc !== 'space' && !G.S.jump && Q[G.W.loc]; if (!q?.parts) return null; const n = q.now(); return { title: q.title, n: Math.min(n + 1, q.parts.length), of: q.parts.length, name: q.parts[n]?.[1], done: n >= q.parts.length }; }
+// where to go next, as [x, z], or nothing
+export const target = () => { const m = V && G.S.out && G.W.loc !== 'space' && Q[G.W.loc]?.mark?.(); return m && G.S.mode !== 'menu' ? m : null; };
+// Strangers in a realm can help with the part you are on, but cannot skip parts for you.
+export const fits = (k) => { const q = Q[HOME[k[0]]]; if (!q?.parts) return true; const n = q.now(), cur = q.parts[n]?.[0], i = q.parts.findIndex(([p]) => k.startsWith(p)); if (/\.(heart|done)$/.test(k)) return k.endsWith('heart') && n >= q.parts.length; return i < 0 || (!!cur && k.startsWith(cur)); };
 const HOME = { v: 'verdant', c: 'cinder', f: 'frost', e: 'echo' };
-export const heard = (k, name) => Q[HOME[k[0]]]?.heard(k, name);
+export const heard = (k, name) => { const w = { 'v.done': 'planted the Star Seed!', 'c.done': 'put the Ember Core in the reactor!', 'f.done': 'put the Frost Pearl in the star map!' }[k]; if (w) { sfx.power(); return G.toast(`${name} ${w}`); } if (/map$/.test(k)) { sfx.odd(); return G.toast(`${name} found a piece of the star map!`); } Q[HOME[k[0]]]?.heard(k, name); };
 export const heardNote = (n) => { if (V && G.S.out && G.W.loc !== 'space') Q[G.W.loc].note?.(n); };
 // Lava throws you back to the last safe place you stood.
 function hazards(dt) {
@@ -98,7 +105,7 @@ export function tick(dt, T, eye, dir, px) {
   }
   if (!V?.group.visible) return; V.update(dt, T, has, eye, S.out, px, P); if (!S.out) return; V.followSolids(P);
   const name = V.region(P.pos.x, P.pos.z, P.pos.y); if (name !== zoneName) { zoneName = name; S.room = ''; G.$('room').textContent = name; }
-  if (!P.fly) hazards(dt); Q[W.loc].tick?.(dt, T, eye, dir); if (S.mode !== 'menu') V.x.tick(dt);
+  { const m = target(); mark.visible = !!m; if (m) { const d = Math.hypot(m[0] - P.pos.x, m[1] - P.pos.z); mark.position.set(m[0], V.height(m[0], m[1]) - 1, m[1]); mark.material.opacity = Math.min(0.3, Math.max(0, d - 5) * 0.03) * (0.85 + Math.sin(T * 2.4) * 0.15); } } if (!P.fly && !P.ride) hazards(dt); Q[W.loc].tick?.(dt, T, eye, dir); if (S.mode !== 'menu') V.x.tick(dt);
 }
 export const crateAct = () => {
   if (has('v.box')) return G.log('The black crate', ['A small music box turns slowly. Four slow notes.', 'Beside it is a piece of a star map, one of three. The other two are hidden on other worlds.']);

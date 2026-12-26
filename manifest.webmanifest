@@ -2,7 +2,7 @@
  "id": "/starship-crew/",
  "name": "Starship Crew",
  "short_name": "Starship",
- "description": "Explore a big spaceship and solve its mystery",
+ "description": "Fly a giant spaceship with your friends and take on wild worlds",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
@@ -20,19 +20,19 @@
  ],
  "icons": [
   {
-   "src": "icon-192.png",
+   "src": "captain-192.png",
    "sizes": "192x192",
    "type": "image/png",
    "purpose": "any"
   },
   {
-   "src": "icon-512.png",
+   "src": "captain-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "any"
   },
   {
-   "src": "icon-mask.png",
+   "src": "captain-mask.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"

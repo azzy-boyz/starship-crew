@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Starship Crew</title>
-<meta name="claude:search" content="A first-person 3D spaceship game in the browser, in a colourful low-poly style. You walk around a large ship, find power cells to restart the reactor, open doors, sit at the controls and look out at planets. Works with mouse and keyboard or touch. An exploration and mystery game set in space.">
+<meta name="description" content="Fly a giant spaceship with your friends, land on wild worlds, take on their quests and play for free on a computer or a phone.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <style>
 @font-face{font-family:Oxanium;src:url(oxanium.woff2) format("woff2");font-weight:200 800;font-display:swap}
@@ -25,7 +25,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 h1{font-size:clamp(46px,7.4vw,96px);line-height:.86;margin:0 0 20px;font-weight:800;letter-spacing:-.03em;text-shadow:0 3px 24px #0d0922a0}h1 span{display:block}h1::after{content:'';display:block;width:min(300px,60%);height:9px;margin-top:18px;background:linear-gradient(90deg,var(--hot) 0 62%,transparent 62% 65%,var(--gold) 65% 82%,transparent 82% 85%,var(--hull) 85%)}
 h2{margin:0 0 12px;font-size:28px;line-height:1.1}
 #load,#menu,#pause,#panel{position:fixed;inset:0;display:flex}
-#load{background:#0d0922;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:5;text-align:center;padding:20px}
+#load{background:linear-gradient(0deg,#0d0922f2,#0d092260 34%,#0d092200 60%),url(cover.jpg) 78% 50%/cover #0d0922;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:12px;z-index:5;padding:5vh max(5vw,env(safe-area-inset-left)) calc(6vh + env(safe-area-inset-bottom))}#load h1{margin:0 0 6px}#load h1::after{margin-top:14px}
+@media(max-aspect-ratio:9/10){#load{background-image:linear-gradient(0deg,#0d0922f2,#0d092270 26%,#0d092200 46%),url(cover-tall.jpg);background-position:50% 30%}}
 #track{width:min(320px,70vw);height:14px;border-radius:7px;background:var(--lip);border:3px solid var(--mid);overflow:hidden}
 #bar{height:100%;width:0;background:var(--hot)}
 #menu{align-items:center;padding:5vw;background:linear-gradient(90deg,#120b30c8,#120b3000 58%)}
@@ -58,7 +59,7 @@ select{background:var(--lip);border:2px solid var(--mid);border-radius:10px;padd
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 5px #0d0922c0}
 #info{position:absolute;left:20px;top:18px;width:max-content;max-width:min(350px,calc(100vw - 100px));background:#1d1a3fd6;border-radius:12px;overflow:hidden;box-shadow:0 4px 0 #0d092270;padding-bottom:10px;text-shadow:none}
 #room{font-size:20px;font-weight:800;line-height:1.1;color:var(--navy);background:linear-gradient(#fff,#dedbec);border-left:9px solid var(--hot);padding:8px 16px 6px 11px}
-#info p{padding:0 14px}#goal{margin:8px 0 0;font-size:15.5px;line-height:1.32}#goal b{color:var(--gold)}
+#info p{padding:0 14px}#goal{margin:8px 0 0;font-size:15.5px;line-height:1.32}#goal b{color:var(--gold)}#part{margin:8px 0 -5px;font-size:13px;font-weight:700;color:var(--gold)}#info{pointer-events:auto;cursor:pointer}.goalpin i{background:var(--gold)!important;border-radius:2px!important;transform:rotate(45deg)}.goalpin[hidden]{display:none!important}.quest{background:#1d1a3f;border-left:6px solid var(--hot);border-radius:10px;padding:10px 16px 12px;margin:0 0 12px}.quest.done{border-color:#7dffb0}.quest h3{margin:0;font-size:19px}.quest .note{margin:2px 0 8px}.quest ol{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}.quest li{font-size:14px;font-weight:600;padding:4px 10px;border-radius:7px;background:#ffffff12;color:#a89cd6}.quest li.ok{background:#1f5a4a;color:#c8ffe4}.quest li.now{background:var(--gold);color:var(--navy)}
 #dot{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 4px #0d0922}
 #prompt{position:absolute;left:50%;top:60%;transform:translateX(-50%);background:#1d1a3fe8;font-weight:600;padding:8px 18px 8px 8px;border-radius:12px;box-shadow:0 4px 0 #0d092280;opacity:0;white-space:nowrap;text-shadow:none;display:flex;gap:12px;align-items:center}
 .touch #prompt{padding-left:18px}
@@ -128,7 +129,7 @@ input[type=checkbox]{appearance:none;-webkit-appearance:none;width:58px;height:3
 <canvas id="view" tabindex="-1"></canvas>
 <div id="vig"></div><div id="hurt"></div><div id="fade"></div>
 <div id="slats" hidden></div><div id="hud" hidden>
-  <div id="info"><div id="room"></div><p id="goal"></p><p id="aboard"></p><div id="stat"><span id="hearts"></span><b></b><span id="dust">0</span></div></div>
+  <div id="info"><div id="room"></div><p id="part" hidden></p><p id="goal"></p><p id="aboard"></p><div id="stat"><span id="hearts"></span><b></b><span id="dust">0</span></div></div>
   <div id="count" hidden></div><div id="task" hidden></div><div id="combo" hidden><b></b><span></span></div><div id="foe" hidden><span id="foename"></span><div><i id="foebar"></i></div></div>
   <div id="hints"><span><b>Shift</b>Sprint</span><span id="hz"><b>F</b>Zap</span><span id="hb"><b>H</b>Hoverboard</span><span id="hf"><b>R</b>Bonk <b>G</b>Grab <b>X</b>Flop</span><span id="hd"><b>X</b>Duck</span></div>
   <div id="dot"></div>
@@ -166,7 +167,7 @@ input[type=checkbox]{appearance:none;-webkit-appearance:none;width:58px;height:3
   <div class="row"><button id="full"><svg class="i" aria-hidden="true"><use href="#i-full"/></svg>Full screen</button><button id="restart" class="ingame"><svg class="i" aria-hidden="true"><use href="#i-again"/></svg>Start story over</button></div>
 </div></div>
 <div id="panel" hidden><div class="card"><h2 id="paneltitle"></h2><div id="panelbody"></div><div class="row"><button id="close" class="main">Close</button></div></div></div>
-<div id="load"><h2>Starship Crew</h2><div id="track"><div id="bar"></div></div><div id="loadtext">Loading</div></div>
+<div id="load"><h1><span>Starship</span><span>Crew</span></h1><div id="track"><div id="bar"></div></div><div id="loadtext">Loading</div></div>
 <script src="game.js"></script>
 </body>
 </html>

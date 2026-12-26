@@ -1,6 +1,15 @@
 # Starship Crew
 
-A 3D spaceship game that runs on computers and phones, and works with no internet once it's installed. Wake up on a dark ship, find the power cells, restart the reactor and follow a strange signal. Then fly to three worlds: Verdant Hollow, a jungle that glows at night, Cinder Reach, a land of lava and old machines, and Frostfall, a frozen sea with a city underneath. Each has a quest, a secret and a piece of one big mystery.
+![An armoured captain on a red planet, with the starship flying overhead](share.jpg)
+
+A 3D spaceship game that runs on computers and phones, and works with no internet once it's installed. Wake up on a dark ship, find the power cells, restart the reactor and follow a strange signal. Then fly to three worlds: Verdant Hollow, a jungle that glows at night, Cinder Reach, a land of lava and old machines, and Frostfall, a frozen sea with a city underneath. Each has its own main quest in several parts, a secret and a piece of one big mystery:
+
+- **The Little Giant** (Verdant Hollow): follow the footprints of something that hatched, feed it, and get it home.
+- **The Last Shift** (Cinder Reach): forge wheels, ride the Lava Express, freeze a runaway drill and run for it.
+- **Who Stole the Light?** (Frostfall): find clues, question the suspects, catch the thief and sneak past the Watcher.
+- **Your Echo** (the Unknown Signal): work together with yourself, then outrun yourself.
+
+A gold marker shows the way, and **J** opens the list of quests.
 
 The ship itself has nineteen rooms and halls to explore, with a garden, a games room, a cinema, a low gravity gym, a hangar and a few things nobody has told the captain about. Play **hide and seek** on board: alone against robots, or with everyone on your ship or in your realm. Start it from the yellow sign in the Main Corridor, or from the map.
 

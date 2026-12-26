@@ -38,7 +38,7 @@ const once = (k) => { if (seen.has(k)) return false; seen.add(k); if (seen.size 
 const cleanName = (n) => (typeof n === 'string' ? n.replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14) : '') || 'Crewmate';
 export const cleanText = (s) => (typeof s === 'string' ? s.replace(/[\p{C}\u2028\u2029]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : '');
 const cleanSuit = (s) => clean(SUITS, s), cleanBoard = (s) => clean(BOARDS, s), cleanGun = (s) => clean(GUNS, s);
-const cleanWorld = (w) => ({ e: Number.isFinite(w?.e) ? w.e : 0, cells: [0, 1, 2].map((i) => (w?.cells?.[i] ? 1 : 0)), powered: w?.powered === true, loc: LOCS.includes(w?.loc) ? w.loc : 'space', ln: Number.isFinite(w?.ln) ? w.ln : 0, flags: Object.fromEntries(Object.keys(w?.flags || {}).filter((k) => FLAG.test(k)).slice(0, 80).map((k) => [k, 1])) });
+const cleanWorld = (w) => ({ e: Number.isFinite(w?.e) ? w.e : 0, cells: [0, 1, 2].map((i) => (w?.cells?.[i] ? 1 : 0)), powered: w?.powered === true, loc: LOCS.includes(w?.loc) ? w.loc : 'space', ln: Number.isFinite(w?.ln) ? w.ln : 0, flags: Object.fromEntries(Object.keys(w?.flags || {}).filter((k) => FLAG.test(k)).slice(0, 200).map((k) => [k, 1])) });
 export const LOCS = ['space', 'verdant', 'cinder', 'frost', 'echo', 'home'], FLAG = /^[a-z][a-z0-9.]{0,11}$/;
 const pubOk = (p) => typeof p === 'string' && /^[A-Za-z0-9+/]{87}=$/.test(p);
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* kept for this visit only */ } };

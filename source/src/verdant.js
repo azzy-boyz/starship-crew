@@ -87,8 +87,7 @@ export function makeVerdant(low) {
   const stones = [stone(CLIFF, '#58b8ff'), stone(LAKE, '#5dffb0'), stone(RUINS, '#ff8fd8')];
   const beamM = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const beam = (x, y, z, c, r = 0.8) => { const m = new THREE.Mesh(cyl(r, r, 150, 10).translate(0, 75, 0), beamM(c)); m.geometry = new THREE.CylinderGeometry(r, r, 150, 10, 1, true).translate(0, 75, 0); m.position.set(x, y, z); group.add(m); return m; };
-  stones.forEach((s) => { s.beam = beam(s.x, s.y + 2, s.z, s.c); });
-  // glow seeds around the lake
+  // water of the lagoon
   const waterM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: wind }, vertexShader: 'varying vec3 w;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}',
     fragmentShader: `varying vec3 w;uniform float t;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){vec2 p=w.xz;float a=n(p*.7+vec2(t*.3,t*.18)),b=n(p*1.3-vec2(t*.22,-t*.3));vec3 m=normalize(vec3((a-.5)*.5,1.,(b-.5)*.5)),v=normalize(cameraPosition-w),r=reflect(-v,m);float f=pow(1.-max(dot(v,m),0.),3.);vec3 c=mix(vec3(.02,.26,.32),vec3(.10,.24,.42),f);float k=max(dot(r,normalize(vec3(-.35,.5,-.45))),0.);c+=pow(k,60.)*vec3(1.1,1.,1.2)+pow(k,8.)*vec3(.06,.1,.18);c+=smoothstep(.06,.0,abs(a-b))*vec3(.10,.32,.30)*.6;gl_FragColor=vec4(c,.62+f*.3);
@@ -96,7 +95,6 @@ export function makeVerdant(low) {
       #include <colorspace_fragment>
       }` });
   const water = new THREE.Mesh(new THREE.CircleGeometry(38, 40).rotateX(-Math.PI / 2), waterM); water.position.set(LAKE[0], WATER, LAKE[1]); group.add(water); lamp(LAKE[0], LAKE[1], '#38e0d0', 34, 0.9);
-  const seeds = [0, 1, 2, 3, 4].map((i) => { const a = i * 1.257 + 0.5, d = [24, 17, 30, 20, 27][i], x = LAKE[0] + Math.cos(a) * d, z = LAKE[1] + Math.sin(a) * d, y = Math.max(WATER, height(x, z)) + 0.7; const o = prop([], [paint(ball(0.26, 1), '#c8ff7a', 1.7), paint(cone(0.1, 0.5, 4), '#7dffc8', 1.4, [0, 0.4, 0])], x, y, z); return { o, x, y, z }; });
   for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.2, d = 13 + (i % 4) * 5, x = LAKE[0] + Math.cos(a) * d, z = LAKE[1] + Math.sin(a) * d; prop([paint(cyl(1.5, 1.4, 0.12, 9), '#2f9a7f')], i % 2 ? [paint(cone(0.35, 0.5, 6), '#ffa8e8', 1.3, [0.4, 0.3, 0])] : [], x, WATER + 0.02, z); }
   // ruins and their four pillars
   const NOTES = [[196, '#ffd166'], [185, '#58b8ff'], [233, '#ff7a8a'], [175, '#7dffb0']], ry = height(...RUINS);
@@ -162,19 +160,18 @@ export function makeVerdant(low) {
 
   let glow = 0.75;
   return {
-    group, height, solids, bouncers, bodyM, glowM, keep: [[...HEART, 22], [...LAKE, 32], [...RUINS, 21], [...GROVE, 27], [...CLIFF, 42], [29, -7, 10], ...WALK.map((p) => [...p, 5])], sites: [['The Heart Tree', ...HEART, 22], ['Singing Cliffs', ...CLIFF, 47], ['Glass Lagoon', ...LAKE, 33], ['Old Ruins', ...RUINS, 21]], WALK, walker, stones, seeds, pillars, NOTES, moss, HEART, hy, GROVE, gy, RUINS, WATER, LAKE,
+    group, height, solids, bouncers, bodyM, glowM, keep: [[...HEART, 22], [...LAKE, 32], [...RUINS, 21], [...GROVE, 27], [...CLIFF, 42], [29, -7, 10], ...WALK.map((p) => [...p, 5])], sites: [['The Heart Tree', ...HEART, 22], ['Singing Cliffs', ...CLIFF, 47], ['Glass Lagoon', ...LAKE, 33], ['Old Ruins', ...RUINS, 21]], WALK, walker, pillars, NOTES, moss, HEART, hy, GROVE, gy, RUINS, WATER, LAKE,
     inBounds: (x, z) => far(x, z, CENTRE) < EDGE + 6,
     region: (x, z) => (far(x, z, GROVE) < 13 ? 'The place that is not on the map' : far(x, z, HEART) < 32 ? 'The Heart Tree' : far(x, z, CLIFF) < 46 ? 'Singing Cliffs' : far(x, z, LAKE) < 42 ? 'Glass Lagoon' : far(x, z, RUINS) < 26 ? 'Old Ruins' : far(x, z, [0, 0]) < 50 ? 'Landing Site' : 'Verdant Hollow'),
     placeWalker(i) { const [x, z] = WALK[i]; walker.position.set(x, height(x, z) - 0.05, z); },
     update(dt, T, has, eye, outside, px, P) {
       turf.visible = outside; turf.update(P, ['#16324f', 0.0135]);
-      skyM.uniforms.t.value = flyM.uniforms.t.value = T; skyM.uniforms.wake.value += ((has('v.heart') ? 1 : 0) - skyM.uniforms.wake.value) * dt; flyM.uniforms.c.value.copy(eye); flyM.uniforms.k.value = px; flies.visible = outside; sky.position.copy(eye);
+      skyM.uniforms.t.value = flyM.uniforms.t.value = T; skyM.uniforms.wake.value += ((has('v.fin') ? 1 : 0) - skyM.uniforms.wake.value) * dt; flyM.uniforms.c.value.copy(eye); flyM.uniforms.k.value = px; flies.visible = outside; sky.position.copy(eye);
       plants.forEach((p) => { if (p.userData.small) p.visible = outside; });
-      glow += ((has('v.heart') ? 1.25 : 0.75) - glow) * Math.min(1, dt * 0.8); glowM.color.setScalar(glow + Math.sin(T * 1.3) * 0.06);
-      stones.forEach((s, i) => { const on = has('v.s' + i), p = 0.7 + Math.sin(T * 2 + i) * 0.3; s.m.color.set(on ? '#ffd890' : s.c).multiplyScalar(on ? 1.7 : 0.4 + p * 0.5); s.beam.visible = has('v.talk') || on; s.beam.material.color.set(on ? '#ffd890' : s.c); s.beam.material.opacity = on ? 0.13 : 0.2 + p * 0.12; });
-      const ready = [0, 1, 2].every((i) => has('v.s' + i)), woke = has('v.heart'), hb = 0.5 + 0.5 * Math.sin(T * (ready ? 2.6 : 1)); heartM.color.set('#ffb860').multiplyScalar(woke ? 2 : ready ? 0.8 + hb : 0.28 + hb * 0.12); podM.color.set('#ffd8a0').multiplyScalar(woke ? 1.8 : 0.35); leafM.emissiveIntensity += ((woke ? 0.4 : 0) - leafM.emissiveIntensity) * dt; heartBeam.visible = ready; heartBeam.material.opacity = woke ? 0.16 : 0.2 + hb * 0.2;
-      seeds.forEach((s, i) => { s.o.visible = !has('v.g' + i); s.o.position.y = s.y + Math.sin(T * 2 + i) * 0.15; s.o.rotation.y = T; });
-      pillars.forEach((p) => { p.lit = Math.max(0, p.lit - dt * 1.4); p.m.color.copy(p.c).multiplyScalar(has('v.s2') ? 1.3 : 0.35 + p.lit * 1.9); });
+      glow += ((has('v.fin') ? 1.25 : 0.75) - glow) * Math.min(1, dt * 0.8); glowM.color.setScalar(glow + Math.sin(T * 1.3) * 0.06);
+      stones.forEach((s, i) => s.m.color.set(s.c).multiplyScalar(0.7 + Math.sin(T * 2 + i) * 0.25));
+      const ready = has('v.q4'), woke = has('v.fin'), hb = 0.5 + 0.5 * Math.sin(T * (ready ? 2.6 : 1)); heartM.color.set('#ffb860').multiplyScalar(woke ? 2 : ready ? 0.8 + hb : 0.28 + hb * 0.12); podM.color.set('#ffd8a0').multiplyScalar(woke ? 1.8 : 0.35); leafM.emissiveIntensity += ((woke ? 0.4 : 0) - leafM.emissiveIntensity) * dt; heartBeam.visible = woke; heartBeam.material.opacity = woke ? 0.16 : 0.2 + hb * 0.2;
+      pillars.forEach((p) => { p.lit = Math.max(0, p.lit - dt * 1.4); p.m.color.copy(p.c).multiplyScalar(0.45 + p.lit * 1.9); });
       bouncers.forEach((b) => { b.t = Math.max(0, b.t - dt * 2.2); const k = Math.sin(b.t * 14) * b.t * 0.35; b.o.scale.set(1 + k * 0.4, 1 - k, 1 + k * 0.4); });
       moths.forEach((o, i) => { const a = T * 0.12 + o.c[3], x = o.c[0] + Math.cos(a) * o.c[2], z = o.c[1] + Math.sin(a) * o.c[2]; o.position.set(x, height(x, z) + 5 + Math.sin(T * 0.7 + i) * 1.4, z); o.rotation.y = -a; o.w.forEach((w, k) => { w.rotation.z = (k ? 1 : -1) * Math.sin(T * 4 + i) * 0.7; }); });
       moss.position.y = GROUND + Math.abs(Math.sin(T * 1.6)) * 0.05; moss.rotation.y = Math.atan2(-(eye.x - 29), -(eye.z + 7)); lift.material.opacity = 0.22 + Math.sin(T * 3) * 0.06;

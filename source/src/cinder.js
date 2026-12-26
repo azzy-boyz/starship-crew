@@ -13,6 +13,7 @@ function shape(x, z) {
   const flat = (p, r0, r1, y) => { h = lerp(y, h, sm(r0, r1, far(x, z, p))); };
   flat(DRILL, 30, 44, GROUND + 1); flat(LAKE, 36, 48, GROUND + 1); flat(YARD, 16, 30, GROUND + 2); flat(MINE, 26, 40, GROUND + 2);
   const r = Math.abs(x - riverX(z)); h = lerp(LAVA - 2.5, Math.max(h, LAVA + 1), sm(4, 10, r));
+  for (const b of [0, 142, -70]) if (r < 24 && Math.abs(z - b) < 8) h = lerp(h, lerp(LAVA - 2.5, GROUND + 0.72, sm(4, 9, r)), (1 - sm(3.5, 8, Math.abs(z - b))) * (1 - sm(14.5, 24, r)));        // level ground at both ends of the river bridges
   const m = far(x, z, DRILL); if (m < 30) h = m < 12 ? GROUND + 2 : m < 15 ? lerp(GROUND + 2, LAVA - 2.5, (m - 12) / 3) : m < 24 ? LAVA - 2.5 : lerp(LAVA - 2.5, GROUND + 1, (m - 24) / 5);
   const l = far(x, z, LAKE); if (l < 36) h = l < 5 ? GROUND + 1 : l < 9 ? lerp(GROUND + 1, LAVA - 2.5, (l - 5) / 4) : l < 29 ? LAVA - 2.5 : lerp(LAVA - 2.5, GROUND + 1, (l - 29) / 6);
   h = mesa(x, z, MESA, h);
@@ -58,7 +59,7 @@ export function makeCinder(low) {
   mover(4.2, 4.2, (T) => { const [x, z] = L2(21.9, Math.sin(T * 0.7) * 3.8); return [x, TOP, z]; });
   mover(4.2, 4.2, (T) => { const [x, z] = L2(12.4, Math.sin(T * 0.8 + 1.5) * 3.8); return [x, TOP, z]; });
   // ---- valves
-  const valve = (p, c) => { const y = height(p[0], p[1]), o = prop([paint(cyl(1.3, 1.6, 0.5, 8), '#5a5268', 1, [0, 0.1, 0]), paint(cyl(0.45, 0.55, 2, 8), IRON, 1, [0, 1, 0]), paint(cyl(0.7, 0.7, 0.2, 8), RUST, 1, [0, 1.6, 0])], [], p[0], y, p[1]); solid(p[0], y - 1, p[1], 1.3, 3.4, 1.3); lamp(p[0], p[1], c, 11, 1.3); const wheel = glow(new THREE.TorusGeometry(0.75, 0.12, 6, 12).rotateX(Math.PI / 2), c, p[0], y + 2.15, p[1]); return { x: p[0], y, z: p[1], c, wheel, beam: beam(p[0], y + 2, p[1], c), spin: 0 }; };
+  const valve = (p, c) => { const y = height(p[0], p[1]), o = prop([paint(cyl(1.3, 1.6, 0.5, 8), '#5a5268', 1, [0, 0.1, 0]), paint(cyl(0.45, 0.55, 2, 8), IRON, 1, [0, 1, 0]), paint(cyl(0.7, 0.7, 0.2, 8), RUST, 1, [0, 1.6, 0])], [], p[0], y, p[1]); solid(p[0], y - 1, p[1], 1.3, 3.4, 1.3); lamp(p[0], p[1], c, 11, 1.3); const wheel = glow(new THREE.TorusGeometry(0.75, 0.12, 6, 12).rotateX(Math.PI / 2), c, p[0], y + 2.15, p[1]); return { x: p[0], y, z: p[1], c, wheel }; };
   const valves = [valve(LAKE, '#ff5f8a'), valve(MESA, '#ffd04a'), valve([MINE[0] + 17, MINE[1]], '#5fd0ff')];
 
   // ---- steam vents up the mesa. They blow in turns; wait on one for a ride.
@@ -73,12 +74,12 @@ export function makeCinder(low) {
   const stampers = [0, 1, 2, 3].map((i) => { const x = MINE[0] - 10.5 + i * 7, o = prop([paint(box(2.6, 2.6, 7), IRON, 1, [0, 1.3, 0]), paint(box(1.2, 6, 1.2), '#5a5268', 1, [0, 5.4, 0])], [paint(box(2.7, 0.3, 7.02), '#ff5a3a', 1.4, [0, 0.2, 0])], x, my, MINE[1]); lamp(x, MINE[1], '#ff5a3a', 6, 0.9); for (const s of [-1, 1]) prop([paint(box(1, 7.4, 0.8), RUST, 1, [0, 3.7, 0])], [], x, my, MINE[1] + s * 3.7); return { o, x, i, y: 0 }; });
   for (let i = 0; i < 3; i++) prop([paint(box(2.2, 1, 1.4), RUST, 1, [0, 0.9, 0], [0, 0.2 * i, 0]), ...[-0.7, 0.7].flatMap((x) => [-0.7, 0.7].map((z) => paint(cyl(0.3, 0.3, 0.16, 8), '#3a3444', 1, [x, 0.3, z], [Math.PI / 2, 0, 0])))], [paint(ball(0.4, 0), '#ffb04a', 1.4, [0.3, 1.5, 0]), paint(ball(0.3, 0), '#ff7a4a', 1.4, [-0.5, 1.45, 0.2])], YARD[0] - 4 + i * 4, my, YARD[1] + 9 - i), solid(YARD[0] - 4 + i * 4, my, YARD[1] + 9 - i, 2.2, 1.5, 1.4);
 
-  // ---- the great drill on its island, with a bridge that needs all three valves
+  // ---- the great drill on its island, with a bridge that rises once there is enough coolant
   const dy = GROUND + 2; { const b = [paint(cyl(3.6, 4.6, 1.4, 10), '#5a5268', 1, [0, 0.6, 0])]; for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; b.push(paint(box(0.7, 21, 0.7), RUST, 1, [Math.cos(a) * 4, 10.5, Math.sin(a) * 4], [Math.sin(a) * -0.09, 0, Math.cos(a) * 0.09])); } for (const y of [5, 10.5, 16]) for (let i = 0; i < 4; i++) { const a = i * 1.571, r = 3.1 - y * 0.05; b.push(paint(box(0.35, 0.35, r * 2), i % 2 ? IRON : RUST, 1, [Math.cos(a) * r, y, Math.sin(a) * r], [0, -a, 0])); } b.push(paint(cyl(2.6, 3.2, 2.6, 8), IRON, 1, [0, 21.5, 0]), paint(box(8, 0.8, 0.8), RUST, 1, [2, 23.4, 0])); prop(b, [paint(ball(0.45), '#ff5a3a', 2, [6, 23.4, 0]), paint(box(5.4, 0.3, 0.3), '#ffc46a', 1.3, [0, 20.1, 2.4])], DRILL[0], dy, DRILL[1]); solid(DRILL[0], dy - 1, DRILL[1], 5.6, 26, 5.6); }
   const bit = prop([paint(cyl(0.5, 0.5, 14, 8), IRON, 1, [0, 13.5, 0]), paint(cone(1.9, 6, 7), '#a89cb4', 1, [0, 4, 0], [Math.PI, 0, 0]), ...[0, 1, 2, 3, 4, 5, 6].map((i) => paint(box(2.6 - i * 0.3, 0.3, 0.5), RUST, 1, [0, 6.4 - i * 0.75, 0], [0, i * 0.8, 0.2]))], [], DRILL[0], dy, DRILL[1]);
   const bridge = [0, 1, 2, 3, 4, 5, 6].map((i) => { const x = DRILL[0] - 12.6 - i * 2.5, o = prop([paint(box(2.45, 0.6, 4), IRON, 1, [0, -0.3, 0])], [paint(box(2.45, 0.12, 0.16), '#7dffb0', 1.5, [0, 0.06, 1.8]), paint(box(2.45, 0.12, 0.16), '#7dffb0', 1.5, [0, 0.06, -1.8])], x, LAVA - 4, DRILL[1]); const top = dy + 0.02 - i * 0.13, c = solid(x, top - 0.6, DRILL[1], 2.5, 0.6, 4); c.on = false; return { o, c, y: 0, top }; });
   const stopM = glow(cyl(0.55, 0.55, 0.3, 12), '#ff4a3a', DRILL[0] - 5.6, dy + 1.35, 0); prop([paint(box(1.3, 1.2, 1.3), '#5a5268', 1, [0, 0.6, 0]), paint(box(1.5, 0.16, 1.5), '#ffc84a', 1, [0, 1.2, 0])], [], DRILL[0] - 5.6, dy, 0); solid(DRILL[0] - 5.6, dy, 0, 1.4, 1.3, 1.4);
-  const ember = glow(ball(0.7, 1), '#ffb04a', DRILL[0] - 5.6, dy + 3.4, 0), topBeam = beam(DRILL[0], dy + 23, 0, '#ffc46a', 1.8);
+  const topBeam = beam(DRILL[0], dy + 23, 0, '#ffc46a', 1.8);
 
   // ---- Rivet, the old foreman
   const rivet = L.robot(29, -7, '#d08a4a', '#5a5268', '#fff0b0', [paint(cyl(0.45, 0.62, 0.35, 8), '#ffc84a', 1, [0, 1.55, 0]), paint(cyl(0.78, 0.78, 0.07, 10), '#ffc84a', 1, [0, 1.42, 0])], [paint(ball(0.13), '#ffffff', 2, [0, 1.6, -0.5])]); lamp(29, -7, '#ffd8a0', 9, 1.2);
@@ -106,14 +107,14 @@ export function makeCinder(low) {
     // Returns true if a stamper is coming down on the player.
     squash: (P) => stampers.some((s) => s.y < 1.5 && s.falling && Math.abs(P.pos.x - s.x) < 1.55 && Math.abs(P.pos.z - MINE[1]) < 3.8 && P.pos.y < my + 1.5),
     update(dt, T, has, eye, outside, px, P) {
-      const W = (Date.now() / 1000) % 86400, off = has('c.heart'), ready = [0, 1, 2].every((i) => has('c.v' + i)), dark = [0, 1, 2, 3].every((i) => has('c.l' + i));
+      const W = (Date.now() / 1000) % 86400, off = has('c.fin'), ready = has('c.q3'), dark = [0, 1, 2, 3].every((i) => has('c.l' + i));
       base.tickBase(dt, T, off ? 1 : 0, eye, outside, px, [rivet], P); lavaM.uniforms.t.value = T; calm += ((off ? 1 : 0) - calm) * Math.min(1, dt); lavaM.uniforms.calm.value = calm;
       for (const m of movers) put(m, ...m.path(W)); if (outside && P) rides(P);
       for (const b of base.bouncers) { if (!b.steam) continue; const f = (W + b.at) % 3.2; b.on = f < 1.1; b.steam.scale.set(1, b.on ? 0.4 + Math.min(1, f * 5) * 0.8 : 0.08, 1); b.steam.visible = b.on || f > 2.7; }
       for (const s of stampers) { const f = (W * 0.9 + s.i * 0.62) % 2.6, y = f < 1.5 ? 4.1 : f < 1.68 ? 4.1 * (1 - (f - 1.5) / 0.18) : f < 1.95 ? 0 : 4.1 * (f - 1.95) / 0.65; s.falling = f >= 1.5 && f < 1.95; s.hit = s.y > 0.05 && y <= 0.05; s.y = y; s.o.position.y = my + y; }
-      valves.forEach((v, i) => { const on = has('c.v' + i), p = 0.7 + Math.sin(T * 2 + i) * 0.3; v.spin += dt * (on ? 1.4 : 0); v.wheel.rotation.y = v.spin; v.wheel.material.color.set(on ? '#7dffb0' : v.c).multiplyScalar(on ? 1.5 : 0.5 + p * 0.6); v.beam.visible = has('c.talk') || on; v.beam.material.color.set(on ? '#7dffb0' : v.c); v.beam.material.opacity = on ? 0.12 : 0.2 + p * 0.12; });
+      valves.forEach((v, i) => { v.wheel.rotation.y += dt * 0.4; v.wheel.material.color.set(v.c).multiplyScalar(0.7 + Math.sin(T * 2 + i) * 0.2); });
       bridge.forEach((b, i) => { b.y += ((ready ? 1 : 0) - b.y) * Math.min(1, dt * (2.2 - i * 0.18)); b.o.position.y = lerp(LAVA - 4, b.top, b.y); b.c.on = b.y > 0.9; });
-      bit.rotation.y += dt * (off ? 0 : 3.4); bit.position.y = dy + (off ? 1.5 : Math.sin(T * 1.1) * 1.1); stopM.material.color.set(off ? '#7dffb0' : '#ff4a3a').multiplyScalar(ready || off ? 1.4 : 0.45); ember.visible = off && !has('c.done'); ember.rotation.y = T; ember.position.y = dy + 3.2 + Math.sin(T * 2) * 0.2; topBeam.visible = ready; topBeam.material.opacity = off ? 0.12 : 0.3;
+      bit.rotation.y += dt * (off ? 0 : 3.4); bit.position.y = dy + (off ? 1.5 : Math.sin(T * 1.1) * 1.1); stopM.material.color.set(off ? '#7dffb0' : '#ff4a3a').multiplyScalar(ready || off ? 1.4 : 0.45); topBeam.visible = ready; topBeam.material.opacity = off ? 0.12 : 0.3;
       lamps4.forEach((l, i) => { const o = has('c.l' + i); l.m.material.color.set(o ? '#3a3040' : '#ffe8a8').multiplyScalar(o ? 1 : 1.6 + Math.sin(T * 9 + i) * 0.06); l.halo.visible = !o; });
       eyes.visible = hint.visible = dark; eyeM.color.set('#d79aff').multiplyScalar(1 + Math.sin(T * 3) * 0.5); doorC.on = !dark; door.position.y += ((dark ? vy - 11 : vy) - door.position.y) * Math.min(1, dt * 0.9);
     },
