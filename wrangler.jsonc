@@ -1,0 +1,10 @@
+{
+  // The live server that connects players. Cloudflare reads this file; the game itself is served by GitHub Pages.
+  "name": "starship-crew",
+  "main": "source/server/worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "PLAYER", "class_name": "Player" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Player"] }],
+  "vars": { "ORIGINS": "https://azzy-boyz.github.io" }
+}

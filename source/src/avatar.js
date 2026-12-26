@@ -26,9 +26,9 @@ export function makeAvatar(color) {
   const aL = limb(-0.34, 1.26, 0.27, 0.15), aR = limb(0.34, 1.26, 0.27, 0.15), lL = limb(-0.135, 0.76, 0.35, 0.19), lR = limb(0.135, 0.76, 0.35, 0.19);
   for (const a of [aL, aR]) box(a.low, dark, 0.15, 0.12, 0.15, 0, -0.29, 0);
   for (const l of [lL, lR]) box(l.low, dark, 0.2, 0.1, 0.3, 0, -0.35, -0.04);
-  let ph = 0;
+  let ph = 0, waveT = 0;
   return {
-    group: g, setColor: (c) => suit.color.set(c),
+    group: g, wave: () => { waveT = 2.2; }, setColor: (c) => suit.color.set(c),
     update(dt, speed, air, look, sit) {
       ph += dt * (3.2 + speed * 1.55) * (speed > 0.2 ? 1 : 0);
       const k = Math.min(1, speed / 3.5), a = Math.sin(ph) * 0.62 * k, mix = 1 - Math.exp(-dt * 14);
@@ -40,6 +40,8 @@ export function makeAvatar(color) {
         to(aL.top, -a * 0.9); to(aR.top, a * 0.9); to(aL.low, 0.25 + k * 0.5); to(aR.low, 0.25 + k * 0.5);
         body.position.y = Math.abs(Math.cos(ph)) * 0.045 * k + Math.sin(performance.now() / 700) * 0.006;
       }
+      if (waveT > 0) { waveT -= dt; aR.top.rotation.x = 2.7; aR.low.rotation.x = 0.3; aR.top.rotation.z = Math.sin(waveT * 11) * 0.35; } else aR.top.rotation.z = 0;
+      if (!sit) body.position.y = Math.max(body.position.y, 0);
       body.rotation.x = -0.09 * k; head.rotation.x = look * 0.6;
     },
   };
