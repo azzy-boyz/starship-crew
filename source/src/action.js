@@ -1,5 +1,6 @@
 // Zapping, getting hurt, stardust and the things you can buy with it.
 import * as THREE from 'three';
+import { Lit } from './detail.js';
 import { makeZapper, makeBit, ZAP } from './avatar.js';
 import { burst, shadow, confetti } from './fx.js';
 import { hurtFoe, tickFoes, clearShots, HIT } from './foes.js';
@@ -20,7 +21,7 @@ export const hearts = () => 4 + up('heart') ;
 export const state = { hearts: 4 };
 
 export function setupAction(game) {
-  G = game; gun = new THREE.Group(); const z = makeZapper(up('zap')); z.userData.kind(G.save.gun); gun.add(z); gun.userData.z = z; const glove = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 9), new THREE.MeshLambertMaterial({ color: '#34315a' })), arm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.4, 12).rotateX(1.35).translate(0.02, -0.17, 0.24), new THREE.MeshLambertMaterial({ color: '#ff6f52' })); glove.position.set(0, -0.12, 0.05); gun.add(glove, arm); gun.userData.arm = arm; gun.visible = false; gun.traverse((o) => { if (o.material) o.material.fog = false; }); G.cam.add(gun); G.scene.add(G.cam);
+  G = game; gun = new THREE.Group(); const z = makeZapper(up('zap')); z.userData.kind(G.save.gun); gun.add(z); gun.userData.z = z; const glove = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 9), new Lit({ color: '#34315a' })), arm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.4, 12).rotateX(1.35).translate(0.02, -0.17, 0.24), new Lit({ color: '#ff6f52' })); glove.position.set(0, -0.12, 0.05); gun.add(glove, arm); gun.userData.arm = arm; gun.visible = false; gun.traverse((o) => { if (o.material) o.material.fog = false; }); G.cam.add(gun); G.scene.add(G.cam);
   bit = makeBit(); bit.visible = false; G.scene.add(bit); for (const k in SHOTS) shapes[k] = SHOTS[k]();
   for (let i = 0; i < 48; i++) { const m = new THREE.Mesh(shapes.bolt, new THREE.MeshBasicMaterial({ transparent: true })); m.visible = false; G.scene.add(m); bolts.push({ m, v: new THREE.Vector3(), t: 0 }); }
   gemsM = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.2).scale(0.8, 1.25, 0.8), new THREE.MeshBasicMaterial(), 150); gemsM.frustumCulled = false; gemsM.setColorAt(0, blue); gemsM.count = 0; G.scene.add(gemsM); state.hearts = hearts();

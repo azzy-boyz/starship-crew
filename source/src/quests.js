@@ -1,7 +1,7 @@
 // The quests: who to talk to, what to do, and what happens. One function for each world.
 // Each gets the game (G), the world it plays on (V) and T(), which adds something you can press E on.
 import * as THREE from 'three';
-import { others } from './crew.js';
+import { others, nearby } from './crew.js';
 import { sendCrew } from './net.js';
 import { GROUND } from './land.js';
 import * as audio from './audio.js';
@@ -53,7 +53,7 @@ export function verdant(G, V, T) {
       if (has('v.talk')) V.seeds.forEach((s, i) => { if (!has('v.g' + i) && Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 1.7 && Math.abs(s.y - P.pos.y) < 2.6) { G.setFlag('v.g' + i); sfx.pick(); G.toast(`Glow seed ${seeds()} of 5`); G.objective(); } });
       const i = walkAt(); if (i < 6) {                 // the purple tree moves on once it has been seen and everyone has looked away
         const w = V.walker.position; to.set(w.x, w.y + 2, w.z).sub(eye); const d = to.length(), view = d < 34 && to.dot(dir) / d > 0.5; if (view) { seen.was = true; seen.away = 0; }
-        const watched = [...others.values()].some((o) => { if (!(o.flags & 4)) return false; const x = w.x - o.pos.x, z = w.z - o.pos.z, q = Math.hypot(x, z), a = o.av.group.rotation.y; return q < 34 && (-Math.sin(a) * x - Math.cos(a) * z) / q > 0.5; });
+        const watched = [...others.values()].some((o) => { if (!(o.flags & 4) || !nearby(o)) return false; const x = w.x - o.pos.x, z = w.z - o.pos.z, q = Math.hypot(x, z), a = o.av.group.rotation.y; return q < 34 && (-Math.sin(a) * x - Math.cos(a) * z) / q > 0.5; });
         if (!view && seen.was && d < 42 && !watched) { if ((seen.away += dt) > 0.6) { seen.was = false; seen.away = 0; G.setFlag('v.w' + (i + 1)); V.placeWalker(i + 1); sfx.creak(); if (!i) G.toast('Something creaked behind you.'); } } else if (watched) seen.away = 0;
       }
     },

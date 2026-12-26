@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { SUITS } from './gear.js';
 import { net } from './net.js';
-import { others } from './crew.js';
+import { others, nearby } from './crew.js';
 import { secret } from './seek.js';
 
 const LOOK = { home: ['#4f9a4a', '#7cc85a', '#c4e88a', '#3f9fe0'], verdant: ['#1d4a55', '#2f9f86', '#8fe0b0', '#2a7fc0'], cinder: ['#4a2430', '#8a4a44', '#e09a70', '#ff8a2a'], frost: ['#6a86c4', '#c4d4f4', '#ffffff', '#7ac4ea'], echo: ['#332a66', '#6a5ab4', '#b8a8ff', '#241c4d'] };
@@ -22,7 +22,7 @@ function picture(loc, V) {
   }
   x.putImageData(im, 0, 0); return c;
 }
-function text(x, t, px, py, size, bold = 700) { x.font = `${bold} ${size}px Bahnschrift, "Avenir Next", "Segoe UI", Roboto, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = size / 4; x.strokeStyle = '#120b30d0'; x.strokeText(t, px, py); x.fillStyle = '#fff'; x.fillText(t, px, py); }
+function text(x, t, px, py, size, bold = 700) { x.font = `${bold} ${size}px Oxanium, "Avenir Next", "Segoe UI", Roboto, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = size / 4; x.strokeStyle = '#120b30d0'; x.strokeText(t, px, py); x.fillStyle = '#fff'; x.fillText(t, px, py); }
 function arrow(x, px, py, yaw, color, r) { x.save(); x.translate(px, py); x.rotate(-yaw); x.beginPath(); x.moveTo(0, -r * 1.35); x.lineTo(r, r); x.lineTo(0, r * 0.5); x.lineTo(-r, r); x.closePath(); x.fillStyle = color; x.strokeStyle = '#fff'; x.lineWidth = r / 3.2; x.lineJoin = 'round'; x.stroke(); x.fill(); x.restore(); }
 
 // near: how many metres to show around the player, or 0 for the whole place
@@ -40,16 +40,17 @@ function draw(c, near) {
     if (big) { const w = r.name.split(' '), l = id === 'corridor' ? ['Main', 'Corridor'] : w; l.forEach((q, i) => text(x, q, X((r.x0 + r.x1) / 2), Y((r.z0 + r.z1) / 2) + (i - (l.length - 1) / 2) * u * 2.5, id === 'corridor' || r.x1 - r.x0 < 9 ? u * 1.7 : u * 2.3)); }
   }
   for (const [id, o] of others) {
-    if (!o.init || !!(o.flags & 4) !== !!S.out || secret(id)) continue; let px = X(o.pos.x), py = Y(o.pos.z); if (near) { const dx = px - n / 2, dy = py - n / 2, d = Math.hypot(dx, dy), m = n * 0.45; if (d > m) { px = n / 2 + (dx / d) * m; py = n / 2 + (dy / d) * m; } }
+    if (!o.init || !nearby(o) || secret(id)) continue; let px = X(o.pos.x), py = Y(o.pos.z); if (near) { const dx = px - n / 2, dy = py - n / 2, d = Math.hypot(dx, dy), m = n * 0.45; if (d > m) { px = n / 2 + (dx / d) * m; py = n / 2 + (dy / d) * m; } }
     arrow(x, px, py, o.av.group.rotation.y, colorOf(id), u * (big ? 1.9 : 5)); if (big) text(x, o.name, px, py - u * 4, u * 3);
   }
   arrow(x, X(P.pos.x), Y(P.pos.z), P.yaw, '#8fe4ff', u * (big ? 2.2 : 5.5)); if (big) text(x, 'You', X(P.pos.x), Y(P.pos.z) + u * 4.4, u * 3.2);
 }
 
-// Where a player on this ship is, in words.
+const WORLD = { home: 'On Wobbleton', verdant: 'On Verdant Hollow', cinder: 'On Cinder Reach', frost: 'On Frostfall', echo: 'At the Unknown Signal' };
+// Where a player is, in words.
 export function whereIs(id) {
   const o = others.get(id), { P, S } = G; if (!o?.init) return 'On this ship'; if (secret(id)) return 'Hiding!'; const out = !!(o.flags & 4), far = Math.round(Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z));
-  if (out) return G.W.loc === 'space' ? 'Outside' : `${S.out ? '' : 'Outside, at '}${G.world()?.region(o.pos.x, o.pos.z, o.pos.y) || 'Landing Site'}${S.out ? `, ${far} m away` : ''}`;
+  if (out) return `${WORLD[o.loc] || 'Outside'}${nearby(o) ? `, ${G.world()?.region(o.pos.x, o.pos.z, o.pos.y) || 'Landing Site'}, ${far} m away` : ''}`;
   const r = Object.values(G.rooms).find((q) => q.contains(o.pos.x, o.pos.z)); return r?.id === 'den' && !G.save.den ? 'Somewhere on the ship' : `In the ${r ? r.name : 'ship'}`;
 }
 
@@ -66,7 +67,7 @@ export function tickMap(dt) {
   // pointers to people who are far away on the same world
   const box = G.$('pins'), W2 = innerWidth, H2 = innerHeight;
   for (const [id, o] of others) {
-    const d = o.init && S.out && o.flags & 4 ? Math.hypot(o.pos.x - G.P.pos.x, o.pos.z - G.P.pos.z) : 0; let e = pins.get(id); if (d < 14) { if (e) { e.remove(); pins.delete(id); } continue; }
+    const d = o.init && S.out && nearby(o) ? Math.hypot(o.pos.x - G.P.pos.x, o.pos.z - G.P.pos.z) : 0; let e = pins.get(id); if (d < 14) { if (e) { e.remove(); pins.delete(id); } continue; }
     if (!e) { e = G.el('div'); e.append(G.el('i'), G.el('span')); pins.set(id, e); box.append(e); } e.firstChild.style.background = colorOf(id); const l = `${o.name} ${Math.round(d)} m`; if (e.lastChild.textContent !== l) e.lastChild.textContent = l;
     v.set(o.pos.x, o.pos.y + 2.6, o.pos.z).project(cam); let px = v.x, py = v.y; if (v.z > 1) { px = -px; py = -0.5; px = (Math.sign(px) || 1) * 2; } const m = 1 - 130 / W2; px = Math.max(-m, Math.min(m, px)); py = Math.max(-0.3, Math.min(0.62, py)); e.style.transform = `translate(${((px + 1) / 2) * W2}px,${((1 - py) / 2) * H2}px) translate(-50%,-50%)`;
   }

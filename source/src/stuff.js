@@ -1,6 +1,6 @@
 // Loose things that can be knocked over, thrown, carried, stacked, popped and blown up. Every device puts the same things
 // in the same places, and players tell each other what they hit, so everyone sees roughly the same mess.
-import { detail } from './detail.js';
+import { detail, Lit } from './detail.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, cone, cyl, ball, box, hash } from './land.js';
@@ -37,7 +37,7 @@ const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), ax = new THREE.V
 
 export function makeStuff(V, G) {
   const { P, S } = G, all = [], sets = {}, height = V.height, liquid = V.LAVA ?? V.WATER, hot = V.LAVA !== undefined; let bangs = [], said = 0;
-  const mat = detail(polish(new THREE.MeshLambertMaterial({ vertexColors: true }), { k: 0.5 }));
+  const mat = detail(polish(new Lit({ vertexColors: true }), { k: 0.5 }));
   const low = (p) => p.K.up ?? (p.K.squeak === 3 && p.kind === 'jelly' ? 0.5 : p.kind === 'cone' ? 0.36 : p.kind === 'pot' ? 0.36 : p.kind === 'chair' ? 0.44 : p.kind === 'gnome' ? 0.41 : p.kind === 'mush' ? 0.41 : p.kind === 'barrel' || p.kind === 'fizz' ? 0.46 : p.kind === 'duck' ? 0.36 : p.K.r);
   const floor = (p) => (p.fallen ? p.K.lie : low(p));
   // o.y: for things on top of other things. o.zone: a name for games to find them by

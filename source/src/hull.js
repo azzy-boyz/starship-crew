@@ -2,7 +2,7 @@
 // a hangar at the back. It is one smooth skin with panels, plus a handful of parts, all joined into three meshes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { detail, edges } from './detail.js';
+import { detail, edges, Lit } from './detail.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const WHITE = '#eceaf4', PALE = '#c9c8dc', GREY = '#74729a', DARK = '#36345a', CORAL = '#ff6a4c', GOLD = '#ffc04a';
@@ -74,7 +74,7 @@ export function makeHull(low) {
 
   // ---- the ship's name down each side
   const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const q = c.getContext('2d'); q.fillStyle = '#36345a'; q.font = '900 104px "Arial Black", Arial, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('STARSHIP CREW', 512, 68, 1000); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  for (const s of [0, 1]) { const P = [], U = [], I = [], n = 24, m = 5; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const z = -34 + 27 * (i / n), a = 0.86 + 0.24 * (j / m), p = skinAt(z, s ? Math.PI - a : a, 0.07); P.push(p.x, p.y, p.z); U.push(s ? i / n : 1 - i / n, j / m); } for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const k = i * (m + 1) + j; I.push(k, k + 1, k + m + 1, k + 1, k + m + 2, k + m + 1); } const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); b.setIndex(I); b.computeVertexNormals(); const o = new THREE.Mesh(b, new THREE.MeshLambertMaterial({ map, transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); g.add(o); }
+  for (const s of [0, 1]) { const P = [], U = [], I = [], n = 24, m = 5; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const z = -34 + 27 * (i / n), a = 0.86 + 0.24 * (j / m), p = skinAt(z, s ? Math.PI - a : a, 0.07); P.push(p.x, p.y, p.z); U.push(s ? i / n : 1 - i / n, j / m); } for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const k = i * (m + 1) + j; I.push(k, k + 1, k + m + 1, k + 1, k + m + 2, k + m + 1); } const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); b.setIndex(I); b.computeVertexNormals(); const o = new THREE.Mesh(b, new Lit({ map, transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); g.add(o); }
 
   const look = { bevel: 0.09, groove: 0.045, grain: 0.1, size: 0.6 }, skinM = detail(new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#5a5a78', shininess: 38 }), look), glassM = new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#cfe6ff', shininess: 120, emissive: '#0d2a5c' });
   g.add(new THREE.Mesh(mergeGeometries(solid), skinM), new THREE.Mesh(mergeGeometries(glow), new THREE.MeshBasicMaterial({ vertexColors: true })), new THREE.Mesh(mergeGeometries(glass), glassM));

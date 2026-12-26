@@ -6,7 +6,7 @@ import { colliders } from './kit.js';
 import { rooms, doors, screens, spots, layout, furnish } from './ship.js';
 import { makeSky, makeStars, makeSpace, SUN } from './space.js';
 import { makeHull } from './hull.js';
-import { detail, edges, InkPass, setupSun, tickSun, shade } from './detail.js';
+import { detail, edges, InkPass, setupSun, tickSun, shade, Lit, isLit } from './detail.js';
 import { makeAvatar } from './avatar.js';
 import { SUITS, BOARDS, GUNS } from './gear.js';
 import { setupShop, wardrobe, stopTrying, trying } from './shop.js';
@@ -15,9 +15,9 @@ import * as mischief from './mischief.js';
 import { screenMat, tickScreens, signTexture } from './screens.js';
 import { setupInstall } from './install.js';
 import { ONLINE } from './config.js';
-import { net, connect, visit, sendCrew, sendMe, tidyCode, REALMS, joinRealm, watchRealms, canAsk, answerAsk, tellFriends } from './net.js';
-import { others, addOther, removeOther, moveOther, tickOthers, emote, crewPanel, closeCrew, refreshPanel, realmPanel, refreshRealms, EMOTES, people as peopleList } from './crew.js';
-import { setupVoyage, tick, place, goOut, goIn, askJump, departure, jump, arrive, landed, goal, heard, heardNote, crateAct, has, world, shut, pieces, LABEL } from './voyage.js';
+import { net, connect, visit, sendCrew, sendMe, tidyCode, REALMS, joinRealm, watchRealms, canAsk, answerAsk, tellFriends, LOCS } from './net.js';
+import { others, addOther, removeOther, moveOther, tickOthers, emote, crewPanel, closeCrew, refreshPanel, realmPanel, refreshRealms, EMOTES, people as peopleList, nearby, online as together, setHere } from './crew.js';
+import { setupVoyage, tick, place, goOut, goIn, askJump, fastTo, arrive, landed, goal, heard, heardNote, crateAct, has, world, shut, pieces, LABEL } from './voyage.js';
 import { setupFx, tickFx, burst } from './fx.js';
 import { setupAction, tickAction, up, shot, isArmed, canZap, getTargets } from './action.js';
 import * as Action from './action.js';
@@ -27,7 +27,7 @@ import { EGGS } from './home.js';
 import { setupMap, tickMap, mapPanel, closeMap, whereIs } from './map.js';
 import { setupDecks, tickDecks, sortRooms } from './decks.js';
 import { debug as arcadeDebug } from './arcade.js';
-import { setupSeek, tickSeek, openSeek, hear as hearSeek, doorNear, debug as seekDebug } from './seek.js';
+import { setupSeek, tickSeek, openSeek, hear as hearSeek, doorNear, debug as seekDebug, secret } from './seek.js';
 import { setupChat, openChat, closeChat, heard as heardChat, heardFriend, askCard, dropAsk, answer, tickChat, chatOn, setChat, newShip } from './chat.js';
 import * as audio from './audio.js';
 const { sfx } = audio;
@@ -53,16 +53,17 @@ catch { $('loadtext').textContent = 'This device could not start 3D graphics. Tr
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(72, 1, 0.05, 2000);
 cam.rotation.order = 'YXZ';
-let shadeT = 0, composer, ink, scaleDown = 1;
+let shadeT = 0, quiet = 5, tries = 0, composer, ink, cut = 0;   // cut: how much this device had to give up to stay smooth, 0 is nothing
+const CUTS = { high: [1, 1, 1, 0.86, 0.75], low: [1, 0.9, 0.8, 0.72, 0.66] };
 function setupGraphics() {
   const w = innerWidth, h = innerHeight, hi = save.gfx === 'high';
-  renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1.4) * scaleDown); renderer.setSize(w, h, false);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1.5) * CUTS[hi ? 'high' : 'low'][cut]); renderer.setSize(w, h, false);
   cam.aspect = w / h; cam.fov = cam.aspect < 0.8 ? 84 : 72; cam.updateProjectionMatrix();
-  composer?.dispose(); composer = null;
-  if (hi) {
+  composer?.dispose(); composer = null; quiet = 2.5;
+  if (hi && cut < 4) {
     const pr = renderer.getPixelRatio();
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType }));
-    ink?.dispose(); composer.addPass(ink = new InkPass(scene, cam, w * pr, h * pr)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.34, 0.5, 1.2)); composer.addPass(new OutputPass());
+    ink?.dispose(); composer.addPass(ink = new InkPass(scene, cam, w * pr, h * pr, cut < 2 ? 4 : 2)); ink.shadeOn = cut < 1; composer.addPass(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.34, 0.5, 1.2)); composer.addPass(new OutputPass());
   }
   for (const m of glows) m.opacity = m.userData.o * glowScale();
   stars.material.uniforms.k.value = renderer.getPixelRatio();
@@ -80,13 +81,13 @@ const basic = (c, k = 1, o = {}) => new THREE.MeshBasicMaterial({ color: new THR
 const glows = [];                        // see-through glowing things; toned down when bloom is off
 const holo = (c, k, o) => { const m = basic(c, k, { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, ...o }); m.userData.o = m.opacity; glows.push(m); return m; };
 const glowScale = () => (save.gfx === 'high' ? 1 : 0.4);
-const crisp = (g, m) => { if (g.type === 'BoxGeometry' && m.isMeshLambertMaterial) { if (!g.attributes.e) edges(g); if (!m.userData.crisp) { m.userData.crisp = 1; detail(m, { grain: 0.08 }); } } };
+const crisp = (g, m) => { if (g.type === 'BoxGeometry' && isLit(m)) { if (!g.attributes.e) edges(g); if (!m.userData.crisp) { m.userData.crisp = 1; detail(m, { grain: 0.08 }); } } };
 const mesh = (g, m, x = 0, y = 0, z = 0, parent = inside) => { crisp(g, m); const o = new THREE.Mesh(g, m); o.position.set(x, y, z); parent.add(o); return o; };
 
 function buildDoors() {
   for (const d of doors) {
     const alongX = d.axis === 'z', g = new THREE.Group(); g.position.set(d.x, 0, d.z); if (!alongX) g.rotation.y = Math.PI / 2; inside.add(g);
-    const M = (c) => new THREE.MeshLambertMaterial({ color: c }), leafM = M('#8d92b8'), acc = basic(d.color, 1.3);
+    const M = (c) => new Lit({ color: c }), leafM = M('#8d92b8'), acc = basic(d.color, 1.3);
     d.leaves = [-1, 1].map((s) => {
       const l = new THREE.Group(); l.userData.s = s; g.add(l);
       mesh(new THREE.BoxGeometry(d.w / 2, d.top, 0.12), leafM, 0, d.top / 2, 0, l);
@@ -111,7 +112,7 @@ function buildDoors() {
 
 function buildProps() {
   for (const s of screens) { const m = mesh(new THREE.PlaneGeometry(s.w, s.h), screenMat(s.kind), s.x, s.y, s.z); m.rotation.set(s.rx || 0, s.ry || 0, 0);
-    const b = mesh(new THREE.BoxGeometry(s.w + 0.1, s.h + 0.1, 0.05), new THREE.MeshLambertMaterial({ color: '#2b2f4a' }), 0, 0, -0.035, m); b.name = 'case'; }
+    const b = mesh(new THREE.BoxGeometry(s.w + 0.1, s.h + 0.1, 0.05), new Lit({ color: '#2b2f4a' }), 0, 0, -0.035, m); b.name = 'case'; }
   // reactor core
   const core = (dyn.core = new THREE.Group()); core.position.set(0, 3.3, 21.5); inside.add(core);
   dyn.coreM = basic('#4fe3ff', 0.1); mesh(new THREE.IcosahedronGeometry(0.85, 1), dyn.coreM, 0, 0, 0, core);
@@ -137,7 +138,7 @@ function buildProps() {
   // power cells to find
   dyn.cells = [[-6.35, 1.2, 5.1, 'lab'], [8.3, 1.45, 4.6, 'cargo'], [-7.4, 0.68, -0.85, 'lookout']].map(([x, y, z, room], i) => {
     const g = new THREE.Group(); g.position.set(x, y, z); inside.add(g);
-    mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.24, 8), basic('#5dffb0', 1.7), 0, 0, 0, g); for (const s of [-1, 1]) mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 8), new THREE.MeshLambertMaterial({ color: '#f3f1ee' }), 0, s * 0.15, 0, g);
+    mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.24, 8), basic('#5dffb0', 1.7), 0, 0, 0, g); for (const s of [-1, 1]) mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 8), new Lit({ color: '#f3f1ee' }), 0, s * 0.15, 0, g);
     mesh(new THREE.SphereGeometry(0.34, 12, 8), holo('#5dffb0', 0.09), 0, 0, 0, g);
     const c = { g, room, y, get got() { return W.powered || !!W.cells[i]; } };
     thing([x, y, z], () => 'Take power cell', () => { W.cells[i] = 1; keep(); sendCrew({ t: 'cell', i }); showWorld(); sfx.pick(); toast(`Power cell ${S.cells} of 3`); objective(); }, { when: () => !c.got });
@@ -149,7 +150,7 @@ function buildProps() {
   dyn.steam = Array.from({ length: 26 }, () => { const m = mesh(new THREE.IcosahedronGeometry(0.16, 0), holo('#ffffff', 0.35), 0, -5, 0); m.userData = { l: 0, v: new THREE.Vector3() }; return m; });
   dyn.star = mesh(new THREE.OctahedronGeometry(0.22), holo('#d79aff', 1.4, { opacity: 0.8 }), 6.6, 1.65, 0.7); dyn.star.visible = false;
   // Dusty, the cleaning robot
-  const bot = (dyn.bot = new THREE.Group()); bot.position.set(-0.9, 0, 9); inside.add(bot); const L = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+  const bot = (dyn.bot = new THREE.Group()); bot.position.set(-0.9, 0, 9); inside.add(bot); const L = (c) => new Lit({ color: c });
   mesh(new THREE.CylinderGeometry(0.27, 0.32, 0.2, 10), L('#f3f1ee'), 0, 0.16, 0, bot); mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.07, 10), L('#ff6f52'), 0, 0.12, 0, bot); mesh(new THREE.SphereGeometry(0.17, 8, 5, 0, 7, 0, 1.6), L('#34315a'), 0, 0.25, 0, bot);
   for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.035, 6, 5), basic('#8ff5ff', 1.8), s * 0.07, 0.32, -0.13, bot);
   dyn.botT = thing([0, 0.3, 0], () => 'Pat Dusty', () => { sfx.beep(); botHop = 1; toast(pickLine(['Dusty beeps happily.', 'Dusty spins around. You are its favourite.', 'Dusty found a crumb and is very proud.'])); }, { r: 2 });
@@ -207,7 +208,7 @@ function wireUp() {
 function cycleLock(to) {
   if (!W.powered) return toast('The airlock has no power.');
   if (landed()) return toast('The air outside is good. The doors open by themselves here.'); if (S.jump) return;
-  const remote = typeof to === 'string'; S.next = remote ? to : S.lock === 'in' ? 'out' : 'in'; if (!remote) sendCrew({ t: 'lock', to: S.next }); S.lock = 'busy'; S.lockT = 2.6; sfx.air(); toast(S.next === 'out' ? 'Letting the air out...' : 'Filling with air...');
+  const remote = typeof to === 'string'; S.next = remote ? to : S.lock === 'in' ? 'out' : 'in'; S.lock = 'busy'; S.lockT = 2.6; sfx.air(); toast(S.next === 'out' ? 'Letting the air out...' : 'Filling with air...');
 }
 
 // ---------- panels
@@ -240,7 +241,8 @@ const lockers = () => wardrobe(false);
 let locked = false, wantLock = 0;
 function grab() { if (isTouch || TEST) return; wantLock = performance.now(); try { const r = $('view').requestPointerLock?.(); r?.catch?.(() => {}); } catch { /* the page can still be played by dragging */ } }
 function play() { S.mode = 'play'; $('menu').hidden = $('pause').hidden = true; audio.start(save.vol); audio.pause(false); place(); $('view').focus(); grab(); hud(); }
-function pause() { if (S.mode !== 'play') return; S.mode = 'pause'; $('pause').hidden = false; for (const k in keys) keys[k] = false; stick.x = stick.y = 0; document.exitPointerLock?.(); audio.pause(true); hud(); }
+const modeName = () => (net.realm >= 0 ? `Online: ${REALMS[net.realm]} realm` : !net.mine ? `Online with ${net.shipName}` : net.crew.size ? 'Online with friends' : 'Story Mode');
+function pause() { if (S.mode !== 'play') return; S.mode = 'pause'; gfxNote(); $('pause').classList.remove('frommenu'); $('pausetitle').textContent = modeName(); $('pause').firstElementChild.scrollTop = 0; $('ponline').hidden = !ONLINE; $('pause').hidden = false; for (const k in keys) keys[k] = false; stick.x = stick.y = 0; document.exitPointerLock?.(); audio.pause(true); hud(); }
 function hud() { const on = S.mode === 'play'; $('hud').hidden = !on && S.mode !== 'chat'; $('touch').hidden = !(on && isTouch); }
 document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === $('view'); if (was && !locked && S.mode === 'play') pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
@@ -249,7 +251,7 @@ addEventListener('keydown', (e) => {
   if (S.mode === 'menu') return;
   if (S.mode === 'chat') { if (e.code === 'Escape') { e.preventDefault(); closeChat(); } return; }
   if (S.mode === 'panel' && !e.repeat && (e.code === 'Escape' || ((e.code === 'KeyE' || (e.code === 'KeyM' && $('panel').className === 'map')) && e.target.tagName !== 'INPUT'))) { e.preventDefault(); return closePanel(); }
-  if (S.mode === 'pause' && e.code === 'Escape' && !e.repeat) return play();
+  if (S.mode === 'pause' && e.code === 'Escape' && !e.repeat) return play(); if (S.mode === 'settings' && e.code === 'Escape') return settings(false);
   if (S.mode !== 'play') return;
   if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
   if (e.repeat) return; keys[e.code] = true;
@@ -287,14 +289,15 @@ let jumpTap = false;
 let jumpHeld = false; $('bjump').onpointerdown = (e) => { e.preventDefault(); jumpTap = jumpHeld = true; }; $('bjump').onpointerup = $('bjump').onpointercancel = $('bjump').onpointerleave = () => { jumpHeld = false; };
 $('bzap').onpointerdown = (e) => { e.preventDefault(); fire = true; }; $('bzap').onpointerup = $('bzap').onpointercancel = $('bzap').onpointerleave = () => { fire = false; };
 $('brun').onpointerdown = (e) => { e.preventDefault(); sprintOn = !sprintOn; $('brun').classList.toggle('sel', sprintOn); sfx.click(); }; $('bboard').onclick = () => setBoard(!P.board, true); $('buse').onclick = use; $('bview').onclick = view; $('bbonk').onpointerdown = (e) => { e.preventDefault(); bonk(); }; $('bgrab').onpointerdown = (e) => { e.preventDefault(); grabIt(); }; $('bflop').onpointerdown = (e) => { e.preventDefault(); limp(); }; $('pseek').onclick = () => { play(); openSeek(); }; $('silly').onclick = () => { play(); mischief.panel(); }; $('nobonk').checked = !save.nobonk; $('nobonk').onchange = (e) => { save.nobonk = !e.target.checked; store(); }; $('bcrew').onclick = () => openCrew(); $('bmap').onclick = () => openMap(); $('bchat').onclick = () => openChat(); $('bpause').onclick = pause;
-$('start').onclick = () => { if (ONLINE) { save.name = $('name').value.trim().slice(0, 14); store(); connect(online); } play(); if (!W.powered && !W.quiet && !$('start').dataset.join) toast('You wake up. It is dark, and the ship is silent.'); }; $('realms').onclick = () => { $('start').onclick(); openRealms(); }; $('resume').onclick = play; $('home').onclick = () => { $('start').onclick(); goHome(); }; $('phome').onclick = goHome; $('close').onclick = closePanel;
+const settings = (on) => { S.mode = on ? 'settings' : 'menu'; $('pause').hidden = !on; $('menu').hidden = on; $('pause').classList.toggle('frommenu', on); $('pausetitle').textContent = 'Settings'; if (on) gfxNote(); }; { const k = el('button', 'Done', 'main'); k.id = 'done'; k.onclick = () => settings(false); $('full').before(k); }
+$('start').onclick = (e, quiet) => { if (ONLINE) { save.name = $('name').value.trim().slice(0, 14); store(); connect(online); } play(); if (!quiet && !W.powered && !W.quiet && !$('start').dataset.join) toast('You wake up. It is dark, and the ship is silent.'); }; $('realms').onclick = () => { $('start').onclick(null, true); openCrew(); }; $('ponline').onclick = () => { play(); openCrew(); }; $('settings').onclick = () => settings(true); $('resume').onclick = () => play(); $('home').onclick = () => { $('start').onclick(); goHome(); }; $('phome').onclick = goHome; $('close').onclick = closePanel;
 $('restart').onclick = () => {
   if (!net.mine) { toast('You can only restart your own ship.'); return play(); }
   W.powered = save.mapped = false; W.cells = [0, 0, 0]; W.flags = {}; W.loc = 'space'; S.jump = null; S.out = false; keep(); sendCrew({ t: 'reset' }); P.pos.set(-7.2, 0, -11.9); P.yaw = -1.9; S.seat = null; S.room = ''; showWorld(); play();
 };
 $('sens').value = save.sens; $('sens').oninput = (e) => { save.sens = +e.target.value; store(); };
 $('vol').value = save.vol; $('vol').oninput = (e) => { save.vol = +e.target.value; audio.volume(save.vol); store(); };
-$('gfx').value = save.gfx; $('gfx').onchange = (e) => { save.gfx = e.target.value; scaleDown = 1; setupGraphics(); store(); };
+$('gfx').value = save.gfx; $('gfx').onchange = (e) => { save.gfx = e.target.value; cut = 0; tries = 0; setupGraphics(); store(); gfxNote(); };
 $('full').onclick = () => { try { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => {}); } catch { /* not supported here */ } };
 if (!document.documentElement.requestFullscreen) $('full').hidden = true;
 // While trying things on, slide the picture so the shop panel never covers you.
@@ -307,53 +310,68 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(set
 
 // ---------- playing with friends
 const sendProfile = () => { const p = { t: 'profile', name: save.name, suit: save.suit, board: save.board, gun: save.gun }; sendMe(p); sendCrew(p); };
-function openRealms() { panel('Online realms', (b) => realmPanel(b, { toast, close: closePanel })); $('panel').className = 'crew'; watchRealms(true); }
-function openCrew() { panel(net.realm >= 0 ? `${REALMS[net.realm]} realm` : 'Your crew', (b) => { if (net.crew.size) { const s = el('div', '', 'shouts'); EMOTES.forEach((t, i) => { const k = el('button', t); k.onclick = () => { shout(i); closePanel(); }; s.append(k); }); b.append(s); } crewPanel(b, { toast, close: closePanel, chatOn, setChat, realms: () => { closeCrew(); openRealms(); } }); }); $('panel').className = 'crew'; $('news').hidden = true; }
+// Fast travel to someone, or nothing when they are already here, still arriving, or hiding.
+const goTo = (id) => { const o = others.get(id); return o?.init && !secret(id) && !(nearby(o) && Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z) < 15) ? () => fastTo(id) : null; };
+// One window for everything online: realms anyone can join, friends, and your crew code.
+function openCrew() {
+  const g = { toast, close: closePanel, chatOn, setChat, where: whereIs, go: goTo }, realm = net.realm >= 0;
+  panel(realm ? `Online: ${REALMS[net.realm]} realm` : 'Play online', (b) => {
+    if (net.crew.size) { const s = el('div', '', 'shouts'); EMOTES.forEach((t, i) => { const k = el('button', t); k.onclick = () => { shout(i); closePanel(); }; s.append(k); }); b.append(s); }
+    if (realm) { crewPanel(b, g); b.append(el('h3', 'Other realms')); realmPanel(b, g, true); } else { b.append(el('h3', 'Realms')); realmPanel(b, g); b.append(el('h3', 'Play with friends')); crewPanel(b, g); }
+  }); $('panel').className = 'crew'; $('news').hidden = true; watchRealms(true);
+}
+const openRealms = openCrew;
 // The quick way to Wobbleton, from the menu, the pause menu or the map. It works even before the ship has power.
 function goHome() {
-  if (S.mode === 'panel') closePanel(); if (S.mode !== 'play') play(); if (S.jump || S.leave) return toast('The ship is already on its way somewhere.');
+  if (S.mode === 'panel') closePanel(); if (S.mode !== 'play') play(); if (S.jump) return toast('The ship is already on its way somewhere.');
   if (W.loc === 'home') { if (!S.out) goOut(); return; }
-  if (net.crew.size) return askJump('home');
-  if (S.out) goIn(true); sendCrew({ t: 'jump', to: 'home' }); arrive('home'); goOut(); sfx.arrive(); toast('Welcome to Wobbleton! Your ship is right behind you.');
+  if (S.out) goIn(true); arrive('home'); goOut(); sfx.arrive(); toast('Welcome to Wobbleton! Your ship is right behind you.');
 }
+// Buttons to fly to any world that is open to you. The planets are locked one by one in Story Mode only.
+const flyTo = () => {
+  if (!together() && !save.mapped) return W.loc !== 'home' || !S.out ? [homeButton()] : []; const box = el('div', '', 'flyto');
+  WORLDS.forEach(([n, c], i) => { const id = IDS[i], b = el('button', '', W.loc === id ? 'main' : ''), dot = el('i'); dot.style.background = c; b.append(dot, el('span', n)); if (W.loc === id) { if (S.out) return; b.onclick = () => { closePanel(); if (!S.jump) goOut(); }; } else if (shut(id)) { b.innerHTML += '<svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>'; b.style.opacity = 0.6; b.onclick = () => toast(shut(id)); } else b.onclick = () => (id === 'home' ? goHome() : (closePanel(), askJump(id))); box.append(b); });
+  return [el('h3', 'Fly to'), box];
+};
 const homeButton = () => { const b = el('button', 'Go to Wobbleton', 'main wide'); b.onclick = goHome; return b; };
-function openMap() { if (S.mode !== 'play') return; panel(S.out ? 'Map' : 'Map of the ship', (b) => { if (W.loc !== 'home' || !S.out) b.append(homeButton()); if (!S.out) { const k = el('button', 'Play hide and seek', 'wide'); k.onclick = () => { closePanel(); openSeek(); }; b.append(k); } mapPanel(b, (box) => { if (ONLINE) peopleList(box, { where: whereIs, close: closePanel }); }); }); $('panel').className = 'map'; }
+function openMap() { if (S.mode !== 'play') return; panel(S.out ? 'Map' : 'Map of the ship', (b) => { b.append(...flyTo()); if (!S.out) { const k = el('button', 'Play hide and seek', 'wide'); k.onclick = () => { closePanel(); openSeek(); }; b.append(k); } mapPanel(b, (box) => { if (ONLINE) peopleList(box, { where: whereIs, go: goTo, close: closePanel }); }); }); $('panel').className = 'map'; }
 let shoutT = 0;
 function shout(k) { if (!net.crew.size) return; const n = performance.now(); if (n - shoutT < 700) return; shoutT = n; sendCrew({ t: 'emote', k }); if (k === 0) avatar.wave(); sfx.click(); toast(`You: ${EMOTES[k]}`); }
 let shareT = 0, locT = 0, lastPos = '', lastSent = 0;
 function share(dt) {
   if (!net.crew.size || (shareT += dt) < 0.1) return; shareT = 0; const r2 = (v) => Math.round(v * 100) / 100, seat = S.seat;
-  const m = [r2(P.pos.x), r2(seat ? seat.eye.y - 1.25 : P.pos.y), r2(P.pos.z), r2(seat ? P.yaw : P.face), r2(P.pitch), (P.ground ? 0 : 1) + (seat ? 2 : 0) + (S.out ? 4 : 0) + (P.board ? 8 : 0) + (isArmed() ? 16 : 0) + (S.dance ? 32 : 0) + (P.jet > 0 ? 64 : 0) + (up('bit') ? 128 : 0) + (P.flop ? 256 : 0) + (P.bonk > 0 ? 512 : 0) + (P.duck ? 1024 : 0) + (P.boxed ? 2048 : 0)], k = m.join(), n = performance.now();
+  const m = [r2(P.pos.x), r2(seat ? seat.eye.y - 1.25 : P.pos.y), r2(P.pos.z), r2(seat ? P.yaw : P.face), r2(P.pitch), (P.ground ? 0 : 1) + (seat ? 2 : 0) + (S.out ? 4 : 0) + (P.board ? 8 : 0) + (isArmed() ? 16 : 0) + (S.dance ? 32 : 0) + (P.jet > 0 ? 64 : 0) + (up('bit') ? 128 : 0) + (P.flop ? 256 : 0) + (P.bonk > 0 ? 512 : 0) + (P.duck ? 1024 : 0) + (P.boxed ? 2048 : 0) + Math.max(0, LOCS.indexOf(W.loc)) * 4096], k = m.join(), n = performance.now();
   if (k !== lastPos || n - lastSent > 2000) { lastPos = k; lastSent = n; sendCrew(m); }
 }
 const news = () => { if (S.mode !== 'panel') $('news').hidden = false; }, alerted = {};
 const crewKey = isTouch ? 'Tap Crew' : 'Press C';
 const WHY = { offline: 'They do not have the game open right now.', away: 'They are visiting another ship right now.', nobody: 'No crew has that code. Check it and try again.', full: 'That ship is full.', blocked: 'You cannot visit that ship.', kicked: 'You were sent back to your own ship.',  };
 const ADDED = { no: 'They said no this time.', sent: 'Friend request sent.', already: 'You are already friends.', friends: 'You are now friends!', nobody: 'No crew has that code. Check it and try again.', full: 'That friends list is full.', self: 'That is your own code.' };
+const tellMode = () => { $('aboard').textContent = together() ? `${modeName()}, ${net.crew.size + 1} playing` : 'Story Mode'; };
 let away = false, arrived = -1e4;
 const online = {
   profile: () => ({ name: save.name, suit: save.suit, board: save.board, gun: save.gun }), ownWorld: () => ({ cells: save.cells, powered: save.powered, flags: save.flags, loc: save.loc }), looking: () => toast('Knocking on their airlock...'),
   loc: () => W.loc, said: (s, f) => heardFriend(s, f),
   wants: (p) => askCard({ key: p.id, name: p.name, note: 'Friends can see your crew name and visit your ship.', yes: () => answerAsk(p.id, true), no: () => answerAsk(p.id, false) }),
-  changed: () => { $('bchat').hidden = !net.on; refreshPanel(); refreshRealms(); $('aboard').textContent = net.realm >= 0 ? `${REALMS[net.realm]} realm, ${net.crew.size + 1} playing` : net.mine ? (net.crew.size ? `${net.crew.size + 1} aboard your ship` : '') : `Visiting ${net.shipName}'s ship`; },
+  changed: () => { $('bchat').hidden = !net.on; refreshPanel(); refreshRealms(); tellMode(); objective(); },
   boarded: (m, moved) => {
     newShip();
     if (m.mine && !away) return; away = !m.mine; arrived = away ? performance.now() : -1e4;
-    const realm = m.realm >= 0; S.jump = S.leave = null; S.out = false; W.powered = realm || m.world.powered; W.cells = realm ? [1, 1, 1] : [...m.world.cells]; W.flags = realm ? { ...save.flags } : { ...m.world.flags }; W.loc = m.world.loc;
+    const realm = m.realm >= 0; S.jump = null; S.out = false; W.powered = realm || m.world.powered; W.cells = realm ? [1, 1, 1] : [...m.world.cells]; W.flags = realm ? { ...save.flags } : { ...m.world.flags }; W.loc = m.world.loc;
     for (const id in rooms) rooms[id].powerTarget = 0; showWorld(true); m.crew.forEach((p) => addOther(p, people)); lastPos = '';
-    if (moved) { S.seat = null; S.lock = 'in'; P.vel.set(0, 0, 0); P.pos.set(-0.6 + Math.random() * 1.2, 0, -5 + Math.random() * 1.5); P.yaw = P.face = 0; P.pitch = 0; const f = $('fade'); f.style.transition = 'none'; f.classList.add('on'); void f.offsetWidth; f.style.transition = ''; setTimeout(() => f.classList.remove('on'), 150); sfx.air(); S.room = ''; place(); objective(); toast(realm ? `Welcome aboard the ${m.name} realm's ship!` : m.mine ? 'Welcome home.' : `Welcome aboard ${m.name}'s ship!`); }
+    if (moved) { S.seat = null; S.lock = 'in'; P.vel.set(0, 0, 0); P.pos.set(-0.6 + Math.random() * 1.2, 0, -5 + Math.random() * 1.5); P.yaw = P.face = 0; P.pitch = 0; const f = $('fade'); f.style.transition = 'none'; f.classList.add('on'); void f.offsetWidth; f.style.transition = ''; setTimeout(() => f.classList.remove('on'), 150); sfx.air(); S.room = ''; place(); objective(); toast(realm ? `Welcome to the ${m.name} realm! Every world is unlocked. Open the map to fly anywhere.` : m.mine ? 'Back in Story Mode.' : `Welcome aboard ${m.name}'s ship!`); }
   },
-  joined: (p, again) => { addOther(p, people); lastPos = ''; if (!again && performance.now() - arrived > 4000) { sfx.pick(); toast(net.realm >= 0 ? `${p.name} came aboard the realm's ship!` : `${p.name} came aboard!`); } },
-  left: (id, p, quiet) => { dropAsk(id); removeOther(id); if (S.leave?.id === id) S.leave = null; if (!quiet && p) toast(net.realm >= 0 ? `${p.name} left the realm` : `${p.name} left the ship.`); },
+  joined: (p, again) => { addOther(p, people); lastPos = ''; if (!again && performance.now() - arrived > 4000) { sfx.pick(); toast(net.realm >= 0 ? `${p.name} joined the realm!` : `${p.name} joined you! Every world is unlocked while you play together.`); } },
+  left: (id, p, quiet) => { dropAsk(id); removeOther(id); if (!quiet && p) toast(net.realm >= 0 ? `${p.name} left the realm` : `${p.name} left the ship.`); },
   moved: moveOther,
   event: (m, name) => {
     if (m.t === 'cell') { W.cells[m.i] = 1; keep(); showWorld(); sfx.pick(); toast(`${name} found a power cell (${S.cells} of 3)`); }
     else if (m.t === 'power') { W.powered = true; W.cells = [1, 1, 1]; keep(); sfx.power(); showWorld(); toast(`${name} restarted the reactor!`); }
-    else if (m.t === 'world') { W.powered = m.world.powered; W.cells = [...m.world.cells]; W.flags = { ...m.world.flags }; keep(); showWorld(); if (W.loc !== m.world.loc && !S.jump) arrive(m.world.loc); else place(); }
-    else if (m.t === 'flag') { const o = others.get(m.id); if (W.flags[m.k] || (net.realm >= 0 && !(S.out && o && o.flags & 4 && Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z) < 40))) return; W.flags[m.k] = 1; keep(); objective(); heard(m.k, name); }
+    else if (m.t === 'world') { W.powered = m.world.powered; W.cells = [...m.world.cells]; W.flags = { ...m.world.flags }; keep(); showWorld(); place(); }
+    else if (m.t === 'flag') { const o = others.get(m.id); if (W.flags[m.k] || (net.realm >= 0 && !(S.out && o && nearby(o) && Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z) < 40))) return; W.flags[m.k] = 1; keep(); objective(); heard(m.k, name); }
     else if (m.t === 'act') hearAct(m, name); else if (m.t === 'say') heardChat(m.s, name, m.id);
-    else if (m.t === 'note') heardNote(m.n); else if (m.t === 'leave') departure(m.to, name, m.id); else if (m.t === 'jump') jump(m.to, name); else if (m.t === 'arrive') { if (!S.jump && W.loc !== m.loc) arrive(m.loc); }
-    else if (m.t === 'lock') { if (S.lock !== m.to) cycleLock(m.to); } else if (m.t === 'emote') { emote(m.id, m.k); sfx.click(); }
+    else if (m.t === 'note') { const o = others.get(m.id); if (o && S.out && nearby(o)) heardNote(m.n); }
+    else if (m.t === 'emote') { emote(m.id, m.k); sfx.click(); }
   },
   online: (f) => { const n = Date.now(); if (n - (alerted[f.code] || 0) < 60000) return; alerted[f.code] = n; sfx.beep(); news(); toast(`${f.name} is online! ${crewKey} to visit.`); },
   asked: (a) => { askCard({ key: a.code, name: a.name, note: 'Friends can see when you are online and visit your ship.', yes: () => sendMe({ t: 'accept', code: a.code }), no: () => sendMe({ t: 'decline', code: a.code }) }); },
@@ -363,7 +381,7 @@ const online = {
 };
 const actV = new THREE.Vector3();
 function hearAct({ a, id }, name) {
-  const o = others.get(id), out = !!(o?.flags & 4); if (a[0] === 6 && a[1] < 100) { if (!S.out && !out) { if (a[1] >= 20) G.shipActs[a[1]]?.(a[2]); else G.shipAct(a[1], a[2]); } return; } if (a[0] === 10) { if (a.length > 2) hearSeek(a, id, name); return; } if (!o || out !== !!S.out) return;
+  const o = others.get(id), out = !!(o?.flags & 4); if (a[0] === 6 && a[1] < 100) { if (!S.out && !out && o) { if (a[1] >= 20) G.shipActs[a[1]]?.(a[2]); else G.shipAct(a[1], a[2]); } return; } if (a[0] === 10) { if (a.length > 2) hearSeek(a, id, name); return; } if (!o || !nearby(o)) return;
   if (a[0] === 1 && a.length > 6) shot(a[1], a[2], a[3], actV.set(a[4], a[5], a[6]), (a[7] | 0) & 3, false, Math.max(0, (a[7] | 0) >> 2) % GUNS.length); else if (a[0] === 9) { if (S.out) hearBonk(a, name); } else if (a[0] === 7 || a[0] === 8) { if (S.out) G.stuff().hear(a, id); } else if (a[0] === 5 && a.length > 6) (S.out ? world().x.ball : G.shipBall).hear(a); else if (S.out && a[0] === 6) world().x.hear(a); else if (S.out && a[0] < 5) hearFoe(world(), a, id, name);
 }
 function setupOnline() {
@@ -451,19 +469,19 @@ function findNear() {
 const NIGHT = { sky: '#8fb4e8', floor: '#6a4a98', i: 2.3, sun: '#c2ccff', si: 1.5, at: [-35, 80, -45] }, DIM = new THREE.Color(0.2, 0.23, 0.36), WHITE = new THREE.Color(1, 1, 1); let T = 0, scrT = 0;
 function step(dt) {
   T += dt; if (S.mode === 'menu' && !S.onMenu) { S.onMenu = true; place(true); } else if (S.mode === 'play' && S.onMenu !== false) { S.onMenu = false; place(); } const u = space.userData; u.home.userData.body.rotation.y = T * 0.006; u.giant.userData.body.rotation.y = T * 0.01; u.moon.userData.body.rotation.y = T * 0.008; u.rocks.position.z = Math.sin(T * 0.02) * 20;
-  if (S.mode === 'menu' || S.back === 'menu') {
+  if (S.mode === 'menu' || S.mode === 'settings' || S.back === 'menu') {
     const a = 2.3 + Math.sin(T * 0.06) * 0.45, wide = cam.aspect > 1; cam.position.set(Math.sin(a) * 100, 27 + Math.sin(T * 0.1) * 3, Math.cos(a) * 100); cam.lookAt(0, 0, 0); if (wide) cam.rotateY(0.24); else cam.rotateX(-0.12); if (!wide) cam.position.multiplyScalar(1.5);
     hull.userData.beacon.visible = T % 1.6 < 0.8; hull.userData.tick(T, S.mode !== 'menu'); tickSun(renderer, sunL, NIGHT.at, P, false); sunL.position.copy(SUN).multiplyScalar(100);
   } else {
     if (S.mode === 'play' && !S.down) { const k = P.speed > 9 && dt > 0.02 ? 2 : 1; for (let i = 0; i < k; i++) move(dt / k); }
     camera(dt); if (S.mode === 'play') findNear();
     tickOthers(dt, S.out, S.out ? world().height : null); share(dt); if ((locT += dt) > 1) { locT = 0; tellLoc(); } tick(dt, T, eye, dir, renderer.getPixelRatio()); tickAction(dt, T, eye);
-    avatar.update(dt, S.mode === 'play' ? P.speed : 0, { air: !P.ground, look: S.locker ? 0 : P.pitch, sit: !!S.seat, board: P.board || (S.locker && trying.tab === 'board'), flop: !!P.flop, duck: P.duck, box: P.boxed, bonk: P.bonk > 0, aim: isArmed() || (S.locker && trying.tab === 'gun') || !!(S.out && G.stuff()?.held), dance: S.dance, jet: P.jet > 0, bit: up('bit') }); if (S.third && isArmed()) P.face = P.yaw; $('bzap').hidden = !canZap(); $('bboard').hidden = $('hb').hidden = !S.out && S.room !== 'hangar'; $('bbonk').hidden = $('bgrab').hidden = $('hf').hidden = !S.out; $('hd').hidden = S.out; $('bflop').hidden = false; $('bflop').textContent = S.out ? 'Flop' : P.duck ? 'Stand' : 'Duck'; if (S.out) P.duck = false; if (S.out) $('bgrab').textContent = G.stuff()?.held ? 'Throw' : 'Grab'; $('hz').hidden = !canZap();
+    avatar.update(dt, S.mode === 'play' ? P.speed : 0, { air: !P.ground, look: S.locker ? 0 : P.pitch, sit: !!S.seat, board: P.board || (S.locker && trying.tab === 'board'), flop: !!P.flop, duck: P.duck, box: P.boxed, bonk: P.bonk > 0, aim: isArmed() || (S.locker && trying.tab === 'gun') || !!(S.out && G.stuff()?.held), dance: S.dance, jet: P.jet > 0, bit: up('bit') }); if (S.third && isArmed()) P.face = P.yaw; $('bzap').hidden = !canZap(); $('bboard').hidden = $('hb').hidden = !S.out && S.room !== 'hangar'; $('bbonk').hidden = $('bgrab').hidden = $('hf').hidden = !S.out; $('hd').hidden = S.out; $('bflop').hidden = false; { const t = S.out ? 'Flop' : P.duck ? 'Stand' : 'Duck', b = $('bflop'); if (b.lastChild.textContent !== t) { b.lastChild.textContent = t; b.querySelector('use').setAttribute('href', { Flop: '#i-flop', Duck: '#i-down', Stand: '#i-jump' }[t]); } } if (S.out) P.duck = false; if (S.out) $('bgrab').lastChild.textContent = G.stuff()?.held ? 'Throw' : 'Grab'; $('hz').hidden = !canZap();
     let bridgeOn = 0;
     for (const id in rooms) { const r = rooms[id]; if (r.powerTarget) { r.delay -= dt; if (r.delay <= 0) r.power = Math.min(1, r.power + dt * 0.9); } let k = r.power; if (k > 0 && k < 1) k *= 0.55 + 0.45 * Math.sin(k * 40); r.mat.color.copy(DIM).lerp(WHITE, k); r.glowMat.color.setScalar(0.07 + 0.93 * k); if (id === 'bridge') bridgeOn = k; if (!S.out && r === roomAt()) { hemi.intensity = 0.6 + 1.2 * k; sunL.intensity = 0.35 + 1.1 * k; } }
     tickShip(dt, T); tickDecks(dt, T); tickSeek(dt, T);
     if (S.out) { const q = world().light || NIGHT; hemi.intensity = q.i; sunL.intensity = q.si; hemi.color.set(q.sky); hemi.groundColor.set(q.floor); sunL.color.set(q.sun); } else { hemi.color.set('#dfe6ff'); hemi.groundColor.set('#6a5a80'); sunL.color.set('#fff0dc'); sunL.position.copy(SUN).multiplyScalar(100); }
-    if ((shadeT -= dt) < 0) { shadeT = 1.5; if (S.out) { shade(world().group); shade(people); } } tickSun(renderer, sunL, (world()?.light || NIGHT).at, P, S.out && scaleDown > (isTouch ? 0.7 : 0.6), isTouch);
+    if ((shadeT -= dt) < 0) { shadeT = 1.5; if (S.out) { shade(world().group); shade(people); } } tickSun(renderer, sunL, (world()?.light || NIGHT).at, P, S.out && cut < (save.gfx === 'high' ? 3 : 2), isTouch);
     if (!S.out) scrT += dt; if (scrT > 0.12) { scrT = 0; tickScreens(T, W.powered ? Math.max(rooms.engine.power, 0) : 0); }
     for (const d of doors) {
       let want = false;
@@ -490,15 +508,22 @@ function step(dt) {
 }
 const render = () => (composer ? composer.render() : renderer.render(scene, cam));
 
-let last = 0, slow = 0, n = 0;
+// Says in plain words how the picture is being drawn, and warns when the browser is not using the graphics card.
+const slowGpu = (() => { try { const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|basic render|software/i.test(x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''); } catch { return false; } })();
+function gfxNote() { $('gfxnote').textContent = slowGpu ? 'Your browser is not using your graphics card, so the picture is slow and simple. Turn on hardware acceleration in the browser settings, then open the game again.' : `${fps} frames a second${cut ? `, eased ${cut} of 4 steps to keep it smooth` : ', everything switched on'}.`; }
+let last = 0, bad = 0, good = 0, fps = 60; const spans = [];
 function loop(t) {
   requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; if (S.mode === 'pause' && !others.size) return;
   step(Math.min(raw, 0.05)); render();
-  // if this device struggles, draw fewer pixels instead of stuttering
-  if (raw < 0.3 && S.mode === 'play') { slow += raw; if (++n >= 90) { if (slow / n > 1 / 38 && scaleDown > 0.5) { scaleDown *= 0.82; setupGraphics(); } slow = n = 0; } }
+  // If this device struggles, give up the costly extras first and a little sharpness last. Hiccups while a world loads do not count,
+  // and it tries the better look again once things run well.
+  if (raw > 0.5 || S.mode !== 'play') { quiet = Math.max(quiet, 1.5); spans.length = 0; return; } if ((quiet -= raw) > 0) return;
+  spans.push(raw); if (spans.length < 90) return; const mid = spans.sort((p, q) => p - q)[45]; spans.length = 0; fps = Math.round(1 / mid);
+  if (mid > 1 / 36) { good = 0; if (++bad > 1 && cut < 4) { bad = 0; cut++; setupGraphics(); } } else { bad = 0; if (mid < 1 / 52 && cut > 0 && tries < 3 && ++good > 12) { good = 0; tries++; cut--; setupGraphics(); } }
 }
 
 async function boot() {
+  setHere(() => ({ out: S.out, loc: W.loc })); await Promise.race([document.fonts.load('700 40px Oxanium'), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
   const bar = (k, t) => { $('bar').style.width = `${k * 100}%`; $('loadtext').textContent = t; return new Promise((r) => setTimeout(r, 0)); };
   await bar(0.05, 'Painting the stars'); scene.background = makeSky(renderer, isTouch ? 512 : 1024);
   await bar(0.15, 'Shaping planets'); space = makeSpace(isTouch); scene.add(space); hull = makeHull(isTouch); shade(hull); scene.add(hull);
@@ -506,7 +531,7 @@ async function boot() {
   for (const [i, r] of list.entries()) { await bar(0.3 + (0.65 * i) / list.length, `Lighting the ${r.name}`); inside.add(r.bake()); }
   buildDoors(); buildProps(); avatar = makeAvatar(0); G = { $, S, P, W, scene, space, stars, hull, inside, people, sky: scene.background, isTouch, thing, toast, log, setFlag, keep, objective, unlock: () => { save.gold = true; store(); }, finale, mapped: () => save.mapped, cam, eye, dir, keys, save, store, panel, closePanel, el, avatar, colliders, rooms, spots, solids, setBoard, dance, firing, goOut, world, roomAt, stick, hud, doors, seat, crisp, hits: (...a) => hits(...a), play, openCrew, sprint: () => sprintK, bob: () => bob, suit: () => SUITS[save.suit].c, targets: getTargets, stuff: () => world()?.stuff, loot: Action.loot, hurtFoe, sendProfile, wardrobe, addDust: Action.addDust, heal: Action.heal, tell: (a) => sendCrew({ t: 'act', a }), wantJump: () => !!(keys.Space || jumpHeld) }; mischief.setupMischief(G); setupVoyage(G); setupAction(G); avatar.zap.userData.level(up('zap')); setupFoes(G, Action); setupFlop(G); setupShop(G); setupShip(G); const loose = inside.children.length; setupDecks(G); setupSeek(G); sortRooms(loose); setupMap(G); setupChat(G);
   inside.traverse((o) => { if (o.material && 'fog' in o.material) o.material.fog = false; }); people.add(avatar.group); wireUp(); if (W.powered) powerUp(true); showWorld(true); setupOnline(); setupGraphics();
-  S.mode = 'menu'; $('load').hidden = true; $('menu').hidden = false; $('start').textContent = $('start').dataset.join ? 'Join the ship' : W.powered ? 'Continue' : 'Wake up'; $('home').hidden = !!$('start').dataset.join; $('start').focus();
+  S.mode = 'menu'; $('load').hidden = true; $('menu').hidden = false; tellMode(); if ($('start').dataset.join) { $('starttitle').textContent = 'Join the ship'; $('startnote').textContent = 'Your friend is waiting on board'; } else $('startnote').textContent = !W.powered ? 'Wake up on a dark, silent ship' : has('e.done') ? 'Finished! Every world is yours to explore' : `Continue ${W.loc === 'space' ? 'your journey' : `at ${LABEL[W.loc]}`}`; $('home').hidden = !!$('start').dataset.join; $('start').focus();
   setupInstall({ button: $('getapp'), howTo, toast, canReload: () => S.mode === 'menu' || S.mode === 'load' });
   $("vig").hidden = false; document.body.classList.toggle('touch', isTouch);
   if (TEST) window.game = { duck, openSeek, seek: seekDebug, arcade: arcadeDebug, bonk, limp, grabIt, mischief, wardrobe, openMap, openChat, cam, has, setFlag, askJump, goOut, goIn, world, joinRealm, openRealms, scene, net, others, W, openCrew, shout, S, P, step, render, play, use, things, rooms, colliders, doors, keys, renderer, G, Action, setBoard, dance, sprintTap: () => { sprintOn = !sprintOn; }, powerUp, save, hits, near: () => near, stick, setupGraphics }; else requestAnimationFrame((t) => { last = t; loop(t); });

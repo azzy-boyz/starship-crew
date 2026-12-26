@@ -12,8 +12,7 @@ import { shade } from './detail.js';
 import { clearLoot } from './action.js';
 import { clearShots } from './foes.js';
 import { spots } from './ship.js';
-import { others } from './crew.js';
-import { net, sendCrew, shipLoc } from './net.js';
+import { others, online } from './crew.js';
 import * as audio from './audio.js';
 const { sfx } = audio;
 
@@ -54,30 +53,27 @@ export function goOut(quiet) { const { S, P } = G; build(G.W.loc); P.fly = null;
 export function goIn(quiet) { const { S, P } = G; S.out = false; P.fly = null; P.flop = null; V?.stuff?.drop(); V?.leave?.(); G.setBoard(false); clearLoot(); clearShots(); V?.x?.stop(); P.pos.set(6.3, 0, -2.5); P.vel.set(0, 0, 0); P.yaw = P.face = Math.PI / 2; P.pitch = 0; S.room = ''; if (!quiet) { blink(); sfx.air(); } place(); G.objective(); }
 
 // ---------- jumping
-export function askJump(to) {
-  const { S, W } = G; if (S.jump || W.loc === to) return; const no = shut(to); if (no) return G.toast(no);
-  if (net.realm >= 0 && net.crew.size) {           // strangers get a warning first, and nobody can hold the ship back by staying outside
-    if (S.leave) return G.toast(`The ship is already leaving for ${LABEL[S.leave.to]}.`); const wait = Math.ceil((rested - performance.now()) / 1000);
-    if (wait > 0) return G.toast(`The engine is cooling down. Try again in ${wait} seconds.`); sendCrew({ t: 'leave', to }); return departure(to);
-  }
-  if ([...others.values()].some((o) => o.flags & 4)) return G.toast('Someone is still outside. Wait until everyone is back on board.');
-  sendCrew({ t: 'jump', to }); jump(to);
+export function askJump(to) { const { S, W } = G; if (S.jump || W.loc === to) return; const no = shut(to); if (no) return G.toast(no); jump(to); }
+export function jump(to) { const { S } = G; if (S.out) goIn(); S.lock = 'in'; S.jump = { t: 0, to, go: false, n: 0 }; sfx.jump(); G.toast(`Course set for ${LABEL[to]}. Hold on!`); }
+// Straight to where another player is: their world, or the ship if they are on board.
+export function fastTo(id) {
+  const { S, P } = G, o = others.get(id); if (!o?.init) return; if (S.jump) return G.toast('Your ship is already on its way somewhere.'); const out = !!(o.flags & 4), a = o.av.group.rotation.y, at = o.pos.clone();
+  if (S.out) goIn(true); S.seat = null; if (out) { if (G.W.loc !== o.loc) arrive(o.loc); goOut(true); let x = at.x + Math.sin(a) * 1.8, z = at.z + Math.cos(a) * 1.8; if (!V.inBounds(x, z)) { x = at.x; z = at.z; } P.pos.set(x, Math.max(V.height(x, z), at.y), z); safe.copy(P.pos); } else { P.pos.copy(at); P.pos.y = 0; }
+  P.vel.set(0, 0, 0); P.yaw = P.face = a; P.pitch = 0; blink(); sfx.arrive(); G.toast(`Here you are, right next to ${o.name}!`); G.objective();
 }
-let rested = 0; const LEAVE = 15;
-export function departure(to, name, id) { const { S } = G; if (S.jump || S.leave) return; S.leave = { to, id, t: LEAVE, said: false }; sfx.beep(); G.toast(`${name || 'You'} set a course for ${LABEL[to]}. Leaving in ${LEAVE} seconds.${S.out ? ' Get back to the ship!' : ''}`); G.objective(); }
-export function jump(to, name) { const { S } = G; S.leave = null; if (S.out) goIn(); S.lock = 'in'; S.jump = { t: 0, to, go: false, n: 0 }; sfx.jump(); G.toast(name ? `${name} set a course for ${LABEL[to]}. Hold on!` : `Course set for ${LABEL[to]}. Hold on!`); }
 export const LABEL = { space: 'open space', home: 'Wobbleton', verdant: 'Verdant Hollow', cinder: 'Cinder Reach', frost: 'Frostfall', echo: 'the Unknown Signal' };
 export const pieces = () => ['v.box', 'c.map', 'f.map'].filter(has).length;
-// Why a world cannot be reached yet, or nothing if it can. In a realm the three worlds are always open.
+// Why a world cannot be reached yet, or nothing if it can. Worlds unlock one by one in Story Mode, and online they are all open.
 export function shut(to) {
-  if (to === 'echo') return net.realm >= 0 ? 'The signal only leads your own ship. Go back to it to follow the song.' : has('f.done') && pieces() === 3 ? '' : `The star map cannot find it yet. ${has('f.done') ? '' : 'It needs the Frost Pearl from Frostfall, and '}${has('f.done') ? 'You have' : 'you have'} ${pieces()} of 3 hidden map pieces.`;
-  if (net.realm >= 0) return ''; if (to === 'cinder' && !has('v.done')) return 'Your reactor is not strong enough yet. Finish the quest on Verdant Hollow first.'; if (to === 'frost' && !has('c.done')) return 'It is too cold to land there yet. Finish the quest on Cinder Reach first.'; return '';
+  if (online()) return '';
+  if (to === 'echo') return has('f.done') && pieces() === 3 ? '' : `The star map cannot find it yet. ${has('f.done') ? '' : 'It needs the Frost Pearl from Frostfall, and '}${has('f.done') ? 'You have' : 'you have'} ${pieces()} of 3 hidden map pieces.`;
+  if (to === 'cinder' && !has('v.done')) return 'Your reactor is not strong enough yet. Finish the quest on Verdant Hollow first.'; if (to === 'frost' && !has('c.done')) return 'It is too cold to land there yet. Finish the quest on Cinder Reach first.'; return '';
 }
-export function arrive(loc) { rested = performance.now() + 45000; G.S.jump = null; G.W.loc = loc; if (loc === 'space' && G.S.out) goIn(true); G.keep(); place(); G.objective(); }
+export function arrive(loc) { G.S.jump = null; G.W.loc = loc; if (loc === 'space' && G.S.out) goIn(true); G.keep(); place(); G.objective(); }
 
 export function goal() {
-  const { W, S } = G; if (S.jump) return `Jumping to ${LABEL[S.jump.to]}.`; if (S.leave) return `Leaving for ${LABEL[S.leave.to]} in a few seconds.${S.out ? ' Get back to the ship!' : ''}`;
-  if (W.loc !== 'space') return W.loc === 'home' ? 'Welcome home! Play games, visit the shop, and look for golden eggs.' : Q[W.loc]?.goal() || ''; if (has('e.done')) return 'The ship knows its way home. Every world is open, so go and explore.';
+  const { W, S } = G; if (S.jump) return `Jumping to ${LABEL[S.jump.to]}.`;
+  if (W.loc !== 'space') return W.loc === 'home' ? 'Welcome home! Play games, visit the shop, and look for golden eggs.' : Q[W.loc]?.goal() || ''; if (online()) return 'Every world is unlocked. Open the map to fly anywhere, or fast travel to a friend.'; if (has('e.done')) return 'The ship knows its way home. Every world is open, so go and explore.';
   if (has('f.heart') && !has('f.done')) return 'Take the Frost Pearl to the star map, on the Bridge.'; if ((has('v.heart') && !has('v.done')) || (has('c.heart') && !has('c.done'))) return 'Put what you found in the reactor, in the Engine Room.';
   if (!has('v.done')) return 'Set a course for Verdant Hollow on the star map, on the Bridge. Or start at your home world, Wobbleton.'; if (!has('c.done')) return 'Set a course for Cinder Reach on the star map.'; if (!has('f.done')) return 'Set a course for Frostfall on the star map.';
   if (pieces() === 3) return 'The map is whole. Follow the Unknown Signal on the star map.'; const at = [['v.box', 'Verdant Hollow'], ['c.map', 'Cinder Reach'], ['f.map', 'Frostfall']].filter(([k]) => !has(k)).map(([, n]) => n); return `A secret is still hidden on ${at.join(' and ')}. You have ${pieces()} of 3 map pieces.`;
@@ -94,9 +90,6 @@ function hazards(dt) {
 
 export function tick(dt, T, eye, dir, px) {
   const { S, P, W } = G; S.shake = Math.max(0, (S.shake || 0) - dt * 0.35);
-  if (S.leave) { const l = S.leave; l.t -= dt; if (l.t < 5 && !l.said) { l.said = true; sfx.beep(); if (S.out) G.toast('Leaving in 5 seconds. You will be beamed aboard.'); }
-    if (l.t <= 0 && !l.id) { S.leave = null; if (W.loc !== l.to) { sendCrew({ t: 'jump', to: l.to }); jump(l.to); } } else if (l.t < -4) { S.leave = null; G.objective(); } }
-  else if (net.realm >= 0 && !S.jump && shipLoc() && shipLoc() !== W.loc) arrive(shipLoc());
   if (S.jump) {
     const j = S.jump; j.t += dt; S.shake = Math.max(S.shake, j.t < 3 ? j.t * 0.06 : 0.07); const c = 3 - Math.floor(j.t); if (c !== j.n && c > 0 && j.t > 0.8) { j.n = c; sfx.click(); G.toast(`Jump in ${c}`); }
     if (j.t > 3 && !j.go) { j.go = true; blink(); place(); G.toast('Watch the windows!'); setTimeout(() => { if (j.to !== 'space' && G.S.jump === j) { build(j.to); V.group.visible = false; } }, 900); }

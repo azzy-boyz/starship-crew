@@ -23,6 +23,6 @@ export function tickScreens(t, on) {
 export function signTexture(text, accent) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 80; const x = c.getContext('2d');
   x.fillStyle = '#1d1a3a'; x.fillRect(0, 0, 512, 80); x.fillStyle = accent; x.fillRect(0, 70, 512, 10);
-  x.fillStyle = '#fff'; x.font = '700 46px Bahnschrift, "Avenir Next", "Segoe UI", Roboto, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 38);
+  x.fillStyle = '#fff'; x.font = '700 46px Oxanium, "Avenir Next", "Segoe UI", Roboto, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 38);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }

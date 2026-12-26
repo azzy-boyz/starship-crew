@@ -4,9 +4,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, cone, cyl, ball, box, hash } from './land.js';
-import { detail } from './detail.js';
+import { detail, Lit } from './detail.js';
 import { polish, burst, shadow, confetti } from './fx.js';
-import { others } from './crew.js';
+import { others, nearby } from './crew.js';
 import { sendCrew } from './net.js';
 import * as audio from './audio.js';
 const { sfx } = audio;
@@ -21,7 +21,7 @@ const HP = [5, 7, 4, 90], AGGRO = [15, 16, 19, 22], R = [0.7, 0.9, 0.6, 1.7], TA
 
 // kind: 0 hopper, 1 crawler, 2 flyer, 3 boss
 function build(kind, L) {
-  const m = detail(polish(new THREE.MeshLambertMaterial({ vertexColors: true }), { rim: L.glow, k: 0.9 })), gm = new THREE.MeshBasicMaterial({ vertexColors: true }), g = new THREE.Group(), b = new THREE.Group(), parts = []; g.add(b);
+  const m = detail(polish(new Lit({ vertexColors: true }), { rim: L.glow, k: 0.9 })), gm = new THREE.MeshBasicMaterial({ vertexColors: true }), g = new THREE.Group(), b = new THREE.Group(), parts = []; g.add(b);
   const add = (p, solid, glow, x = 0, y = 0, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); if (solid.length) o.add(new THREE.Mesh(mergeGeometries(solid), m)); if (glow?.length) o.add(new THREE.Mesh(mergeGeometries(glow), gm)); p.add(o); return o; };
   const eyes = (y, z, s, d) => [-1, 1].flatMap((k) => [paint(ball(s, 1), L.eye, 1.4, [k * d, y, z]), paint(ball(s * 0.5, 0), '#1a1030', 1, [k * d * 0.86, y - s * 0.1, z - s * 0.72])]), brows = (y, z, s, d) => [-1, 1].map((k) => paint(box(s * 2.3, s * 0.6, s * 0.7), L.dark, 1, [k * d, y, z], [0, 0, k * 0.42]));
   if (kind === 0) {
@@ -54,11 +54,11 @@ export function makeFoes(loc, V, X) {                 // X finds good places to 
   const L = LOOKS[loc], list = [], camps = loc === 'echo' ? 3 : 6;
   const put = (kind, x, z, i) => { const o = build(kind, L); V.group.add(o.g); const y = V.height(x, z); list.push({ i, kind, ...o, L, name: L.names[kind], hx: x, hz: z, x, y, z, yaw: hash(x, z) * 6.28, hp: HP[kind], max: HP[kind], st: 'idle', t: 0, ph: hash(z, x) * 9, hit: 0, dead: 0, heard: 0, n: 0, tx: x, tz: z }); };
   let n = 0; for (let c = 0; c < camps; c++) { const p = X.find(5, { gap: 26, apart: 34 }); if (!p) continue; for (let k = 0; k < (loc === 'echo' ? 2 : 3); k++) { const a = k * 2.1 + c, x = p[0] + Math.cos(a) * 3, z = p[1] + Math.sin(a) * 3; put((c + k) % 3, x, z, n++); } }
-  let den = null; if (loc !== 'echo') { den = X.find(9, { gap: 40, apart: 40, flat: 0.5 }) || X.find(6, { gap: 26, apart: 26 }); if (den) { put(3, den[0], den[1], 60); V.den = den; const y = V.height(...den); const s = []; for (let i = 0; i < 11; i++) { const a = i * 0.571, x = Math.cos(a) * 10.5, z = Math.sin(a) * 10.5; s.push(paint(cone(0.5, 2.6 + hash(i, 3) * 1.6, 5), L.dark, 1, [x, V.height(den[0] + x, den[1] + z) - y + 0.9, z], [Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25])); } const m = new THREE.Mesh(mergeGeometries(s), polish(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { rim: L.glow })); m.position.set(den[0], y, den[1]); V.group.add(m); } }
+  let den = null; if (loc !== 'echo') { den = X.find(9, { gap: 40, apart: 40, flat: 0.5 }) || X.find(6, { gap: 26, apart: 26 }); if (den) { put(3, den[0], den[1], 60); V.den = den; const y = V.height(...den); const s = []; for (let i = 0; i < 11; i++) { const a = i * 0.571, x = Math.cos(a) * 10.5, z = Math.sin(a) * 10.5; s.push(paint(cone(0.5, 2.6 + hash(i, 3) * 1.6, 5), L.dark, 1, [x, V.height(den[0] + x, den[1] + z) - y + 0.9, z], [Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25])); } const m = new THREE.Mesh(mergeGeometries(s), polish(new Lit({ vertexColors: true }), { rim: L.glow })); m.position.set(den[0], y, den[1]); V.group.add(m); } }
   return list;
 }
 
-const near = (x, z) => { const { P } = G; let d = Math.hypot(P.pos.x - x, P.pos.z - z), mine = true; for (const o of others.values()) if (o.flags & 4 && Math.hypot(o.pos.x - x, o.pos.z - z) < d - 1) mine = false; return [d, mine]; };
+const near = (x, z) => { const { P } = G; let d = Math.hypot(P.pos.x - x, P.pos.z - z), mine = true; for (const o of others.values()) if (o.flags & 4 && nearby(o) && Math.hypot(o.pos.x - x, o.pos.z - z) < d - 1) mine = false; return [d, mine]; };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // Can a foe stand here?
 function open(V, f, x, z) { const h = V.height(x, z); if (Math.hypot(x, z) < 43 || !V.inBounds(x, z) || (V.LAVA !== undefined && h < V.LAVA + 1.1) || h < V.WATER || (f.kind !== 2 && Math.abs(h - f.gy) > 1.1)) return false; for (const c of V.at(x, z)) if (c.on && x + 0.5 > c.x0 && x - 0.5 < c.x1 && z + 0.5 > c.z0 && z - 0.5 < c.z1 && h + 1.2 > c.y0 && h + 0.5 < c.y1) return false; return true; }

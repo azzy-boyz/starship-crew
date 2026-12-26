@@ -11,7 +11,7 @@ export function polish(m, { rim = '#bcd0ff', k = 0.4, sway = 0 } = {}) {
       #ifdef USE_INSTANCING
       { vec2 q=instanceMatrix[3].xz; float h=max(transformed.y-.6,0.); h=min(h*h,40.)*${sway.toFixed(4)}; transformed.x+=(sin(wind*1.1+q.x*.21+q.y*.13)+.4*sin(wind*2.7+q.y))*h; transformed.z+=cos(wind*.9+q.y*.19)*h*.7; }
       #endif`);
-    if (m.isMeshLambertMaterial) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight+=${v}*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.)*${k.toFixed(2)}*(.35+diffuseColor.rgb);\n#include <opaque_fragment>`);
+    if (m.isMeshLambertMaterial || m.isMeshStandardMaterial) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight+=${v}*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.)*${k.toFixed(2)}*(.35+diffuseColor.rgb);\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `polish${rim}${k}${sway}`; return m;
 }

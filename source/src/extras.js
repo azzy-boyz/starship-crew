@@ -1,7 +1,7 @@
 // Everything on a world that is there just for fun: chests, floating islands, star cannons, races, creatures to
 // befriend, fishing, a ball, and things to play with. Places are picked by the same rules on every device, so
 // friends see the same things in the same spots.
-import { detail } from './detail.js';
+import { detail, Lit } from './detail.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, cone, cyl, ball, box, hash, far, CENTRE, GROUND, LIFT } from './land.js';
@@ -33,7 +33,7 @@ const BASE = 11.5, TAU = Math.PI * 2;
 
 export function makeExtras(loc, V, G, T) {
   const K = STYLE[loc], { group, height, solids } = V, P = G.P, S = G.S, save = G.save, liquid = V.LAVA !== undefined ? V.LAVA + 1.2 : V.WATER + 0.25, taken = []; let sd = { verdant: 11, cinder: 23, frost: 37, echo: 53, home: 71 }[loc]; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
-  const mat = detail(polish(new THREE.MeshLambertMaterial({ vertexColors: true }), { rim: K.glow, k: 0.6 })), gmat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const mat = detail(polish(new Lit({ vertexColors: true }), { rim: K.glow, k: 0.6 })), gmat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const prop = (parts, glows, x, y, z, parent = group) => { const o = new THREE.Group(); o.position.set(x, y, z); if (parts.length) o.add(new THREE.Mesh(mergeGeometries(parts), mat)); if (glows.length) o.add(new THREE.Mesh(mergeGeometries(glows), gmat)); parent.add(o); return o; };
   const solid = (x, y, z, w, h, d) => { const c = { x0: x - w / 2, x1: x + w / 2, y0: y, y1: y + h, z0: z - d / 2, z1: z + d / 2, on: true }; solids.push(c); return c; };
   const blocked = (x, z, r, y) => solids.some((c) => c.on && x + r > c.x0 && x - r < c.x1 && z + r > c.z0 && z - r < c.z1 && c.y1 > y + 0.3 && c.y0 < y + 9);

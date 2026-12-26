@@ -8,7 +8,7 @@ const head = `<script>window.installOffer={ask:null};addEventListener("beforeins
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Starship Crew"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0d0922">
 <style>#hud,#touch,#menu,#pause,#panel{box-sizing:border-box;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#menu,#pause,#panel{inset:0;padding-left:max(5vw,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));padding-bottom:max(22px,env(safe-area-inset-bottom))}</style>
 </head>`;
-let html = readFileSync('app/index.html', 'utf8').replace('maximum-scale=1"', 'maximum-scale=1,viewport-fit=cover"').replace('</head>', () => head).replace('<script src="game.js"></script>', () => `<script>${js}</script>`);
+let html = readFileSync('app/index.html', 'utf8').replace('maximum-scale=1"', 'maximum-scale=1,viewport-fit=cover"').replace('</head>', () => head).replace('url(oxanium.woff2)', `url(data:font/woff2;base64,${readFileSync('app/oxanium.woff2').toString('base64')})`).replace('<script src="game.js"></script>', () => `<script>${js}</script>`);
 const V = `${version}-${createHash('sha256').update(html).digest('hex').slice(0, 8)}`;
 html = html.replace('<html lang="en">', `<html lang="en" data-v="${V}">`);
 rmSync('site', { recursive: true, force: true }); mkdirSync('site'); cpSync('icons', 'site', { recursive: true });

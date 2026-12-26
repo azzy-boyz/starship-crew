@@ -1,5 +1,6 @@
 // The astronaut: yours in third-person view, and everyone else's.
 import * as THREE from 'three';
+import { Lit } from './detail.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { polish } from './fx.js';
 import { SUITS, wear } from './gear.js';
@@ -11,28 +12,28 @@ const flameM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#8fe3ff').m
 // The zapper, also used in first person. Its colour shows how strong it is.
 export const ZAP = ['#8fe3ff', '#7dffb0', '#ffd04a', '#ff8fe0'];
 export function makeZapper(level = 0) {
-  const g = new THREE.Group(), M = (c) => polish(new THREE.MeshLambertMaterial({ color: c })), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; }, white = M('#f3f1ee'), dark = M('#34315a'), hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(ZAP[level]).multiplyScalar(1.5) });
+  const g = new THREE.Group(), M = (c) => polish(new Lit({ color: c })), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; }, white = M('#f3f1ee'), dark = M('#34315a'), hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(ZAP[level]).multiplyScalar(1.5) });
   add(rb(0.09, 0.12, 0.34, 0.035), white, 0, 0, -0.06); add(rb(0.07, 0.17, 0.09, 0.03), dark, 0, -0.12, 0.04); add(rb(0.05, 0.035, 0.2, 0.015), dark, 0, 0.068, -0.05);
   for (let i = 0; i < 3; i++) add(once('ring' + i, () => new THREE.TorusGeometry(0.052 - i * 0.008, 0.009, 6, 16)), hot, 0, 0, -0.25 - i * 0.05); add(once('tip', () => new THREE.IcosahedronGeometry(0.026, 1)), hot, 0, 0, -0.38);
   g.userData.level = (n) => hot.color.set(ZAP[n]).multiplyScalar(1.5); const plain = [...g.children], grip = plain[1]; let toy = null;
   g.userData.kind = (i) => { toy?.removeFromParent(); toy = wear('gun', i); plain.forEach((o) => { o.visible = !toy || o === grip; }); if (toy) g.add(toy); }; return g;
 }
 export function makeBoard(color) {
-  const g = new THREE.Group(), top = new THREE.Mesh(rb(0.5, 0.08, 1.7, 0.04), polish(new THREE.MeshLambertMaterial({ color }))), glow = new THREE.Mesh(rb(0.38, 0.05, 1.45, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color('#8fe3ff').multiplyScalar(1.6) })); glow.position.y = -0.05; g.add(top, glow);
-  const stripe = new THREE.Mesh(rb(0.12, 0.02, 1.5, 0.008), new THREE.MeshLambertMaterial({ color: '#ffffff' })); stripe.position.y = 0.045; g.add(stripe); g.userData.paint = top.material; const plain = [...g.children]; let toy = null;
+  const g = new THREE.Group(), top = new THREE.Mesh(rb(0.5, 0.08, 1.7, 0.04), polish(new Lit({ color }))), glow = new THREE.Mesh(rb(0.38, 0.05, 1.45, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color('#8fe3ff').multiplyScalar(1.6) })); glow.position.y = -0.05; g.add(top, glow);
+  const stripe = new THREE.Mesh(rb(0.12, 0.02, 1.5, 0.008), new Lit({ color: '#ffffff' })); stripe.position.y = 0.045; g.add(stripe); g.userData.paint = top.material; const plain = [...g.children]; let toy = null;
   g.userData.kind = (i) => { toy?.removeFromParent(); toy = wear('board', i); plain.forEach((o) => { o.visible = !toy; }); if (toy) g.add(toy); }; return g;
 }
 // Bit, the little companion drone.
 export function makeBit() {
-  const g = new THREE.Group(), M = (c) => polish(new THREE.MeshLambertMaterial({ color: c })), b = new THREE.Mesh(once('bit', () => new THREE.SphereGeometry(0.15, 14, 10)), M('#f3f1ee')), v = new THREE.Mesh(rb(0.2, 0.11, 0.08, 0.04), new THREE.MeshBasicMaterial({ color: '#17305c' })); v.position.z = -0.115; g.add(b, v);
+  const g = new THREE.Group(), M = (c) => polish(new Lit({ color: c })), b = new THREE.Mesh(once('bit', () => new THREE.SphereGeometry(0.15, 14, 10)), M('#f3f1ee')), v = new THREE.Mesh(rb(0.2, 0.11, 0.08, 0.04), new THREE.MeshBasicMaterial({ color: '#17305c' })); v.position.z = -0.115; g.add(b, v);
   for (const s of [-1, 1]) { const e = new THREE.Mesh(once('biteye', () => new THREE.SphereGeometry(0.022, 8, 6)), new THREE.MeshBasicMaterial({ color: new THREE.Color('#8ff5ff').multiplyScalar(1.8) })); e.position.set(s * 0.045, 0.005, -0.155); g.add(e); const w = new THREE.Mesh(once('bitwing', () => new THREE.TorusGeometry(0.07, 0.016, 5, 14).rotateX(Math.PI / 2)), M('#ff6f52')); w.position.set(s * 0.21, 0.02, 0); g.add(w); }
   return g;
 }
 
 export function makeAvatar(look = 0) {
   const color = typeof look === 'string' ? look : SUITS[look].c;
-  const g = new THREE.Group(), M = (c) => polish(new THREE.MeshLambertMaterial({ color: c }), { k: 0.55 });
-  const suit = M(color), white = M('#f3f1ee'), dark = M('#34315a'), visor = polish(new THREE.MeshLambertMaterial({ color: '#1d3f78', emissive: '#0d2348' }), { rim: '#9fe6ff', k: 1.6 }), shine = new THREE.MeshBasicMaterial({ color: '#d8f6ff' }), light = new THREE.MeshBasicMaterial({ color: new THREE.Color('#8fe3ff').multiplyScalar(1.5) });
+  const g = new THREE.Group(), M = (c) => polish(new Lit({ color: c }), { k: 0.55 });
+  const suit = M(color), white = M('#f3f1ee'), dark = M('#34315a'), visor = polish(new Lit({ color: '#1d3f78', emissive: '#0d2348' }), { rim: '#9fe6ff', k: 1.6 }), shine = new THREE.MeshBasicMaterial({ color: '#d8f6ff' }), light = new THREE.MeshBasicMaterial({ color: new THREE.Color('#8fe3ff').multiplyScalar(1.5) });
   const put = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
   const tilt = new THREE.Group(), body = new THREE.Group(); g.add(tilt); tilt.rotation.order = 'YXZ'; tilt.add(body); const chest = new THREE.Group(); chest.position.y = 0.8; body.add(chest);
   put(chest, rb(0.52, 0.56, 0.34, 0.13, 0.84), white, 0, 0.23, 0); put(chest, rb(0.55, 0.15, 0.37, 0.07), suit, 0, 0.42, 0); put(body, rb(0.44, 0.17, 0.31, 0.07), dark, 0, 0.77, 0);
@@ -88,6 +89,6 @@ export function makeAvatar(look = 0) {
 
 // A cardboard box, for hiding under
 let boxG, boxM, boxT; export function makeBox() {
-  boxG ||= new THREE.BoxGeometry(0.92, 0.86, 0.92).translate(0, 0.43, 0); boxG.userData.keep = true; boxM ||= new THREE.MeshLambertMaterial({ color: '#c99a62' }); boxT ||= new THREE.MeshLambertMaterial({ color: '#e6cf9e' });
+  boxG ||= new THREE.BoxGeometry(0.92, 0.86, 0.92).translate(0, 0.43, 0); boxG.userData.keep = true; boxM ||= new Lit({ color: '#c99a62' }); boxT ||= new Lit({ color: '#e6cf9e' });
   const b = new THREE.Group(), tape = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.88, 0.13).translate(0, 0.435, 0), boxT); b.add(new THREE.Mesh(boxG, boxM), tape); return b;
 }

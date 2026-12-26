@@ -1,12 +1,13 @@
 // A ball you can kick about, with friends too.
 import * as THREE from 'three';
+import { Lit } from './detail.js';
 import { polish, shadow, confetti } from './fx.js';
 import { others } from './crew.js';
 import { sendCrew } from './net.js';
 import * as audio from './audio.js';
 export function makeBall(parent, G, home, solids, height, goal) {
   const c = document.createElement('canvas'); c.width = 64; c.height = 32; const x = c.getContext('2d'); ['#ff6f52', '#fff', '#4d9bff', '#fff', '#ffd04a', '#fff'].forEach((k, i) => { x.fillStyle = k; x.fillRect(i * 10.7, 0, 11, 32); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const R = 0.34, m = new THREE.Mesh(new THREE.SphereGeometry(R, 18, 12), polish(new THREE.MeshLambertMaterial({ map: t }))), p = m.position, v = new THREE.Vector3(), ax = new THREE.Vector3(); p.set(...home); parent.add(m); let cool = 0, goalT = 0, still = 0;
+  const R = 0.34, m = new THREE.Mesh(new THREE.SphereGeometry(R, 18, 12), polish(new Lit({ map: t }))), p = m.position, v = new THREE.Vector3(), ax = new THREE.Vector3(); p.set(...home); parent.add(m); let cool = 0, goalT = 0, still = 0;
   const kick = (a, b, d, up) => { v.set(a, up, b); cool = 0.25; void d; audio.sfx.kick(); sendCrew({ t: 'act', a: [5, r(p.x), r(p.y), r(p.z), r(v.x), r(v.y), r(v.z)] }); }, r = (n) => Math.round(n * 100) / 100;
   return {
     m, reset: () => { p.set(...home); v.set(0, 0, 0); }, hear: (a) => { p.set(a[1], a[2], a[3]); v.set(a[4], a[5], a[6]).clampLength(0, 22); }, throwUp: (rim) => { if (rim) { const dx = rim[0] - p.x, dz = rim[2] - p.z, d = Math.hypot(dx, dz), a = Math.atan2(-dx, -dz), off = Math.atan2(Math.sin(G.P.yaw - a), Math.cos(G.P.yaw - a)); if (d > 0.9 && d < 9 && Math.abs(off) < 0.35 && G.P.pitch > -0.15) { p.y = Math.max(p.y, G.P.pos.y + 1.5); const top = rim[1] + 0.7 + d * 0.16, up = Math.sqrt(23 * (top - p.y)), t = up / 11.5 + Math.sqrt(2 * (top - rim[1]) / 11.5), b = a + off * 0.6; kick(-Math.sin(b) * d / t, -Math.cos(b) * d / t, 1, up); return; } } const q = Math.max(-0.3, Math.min(1.2, G.P.pitch)), f = 6 * Math.cos(q); p.y = Math.max(p.y, G.P.pos.y + 0.9); kick(-Math.sin(G.P.yaw) * f, -Math.cos(G.P.yaw) * f, 1, 6.2 + Math.sin(q) * 4.5); },

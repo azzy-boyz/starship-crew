@@ -1,5 +1,6 @@
 // Everything the shop sells: suits, hoverboards and zappers. Positions in these lists are saved and sent to friends, so only add to the end.
 import * as THREE from 'three';
+import { Lit } from './detail.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, cone, cyl, ball, box } from './land.js';
 import { polish } from './fx.js';
@@ -49,7 +50,7 @@ export const GUNS = [
   { n: 'Star thrower', t: 'Fast, strong and very shiny.', rate: 0.2, v: 55, dmg: 1.35, life: 0.9, up: 0, hop: 1, kick: 14, size: 0.2, glow: '#ffe08a', cost: 300, shape: 'star', g: () => [paint(cyl(0.05, 0.05, 0.4, 8), '#2c2466', 1, [0, 0, -0.08], [1.57, 0, 0]), ...ring(5, (a) => paint(cone(0.06, 0.18, 4), '#ffe08a', 1.4, [-Math.sin(a) * 0.09, Math.cos(a) * 0.09, -0.27], [0, 0, a])), paint(ball(0.05, 1), '#ffffff', 1.7, [0, 0, -0.29])] },
 ];
 const cache = {}, keep = (k, f) => { if (!cache[k]) { cache[k] = mergeGeometries(f()); cache[k].userData.keep = true; } return cache[k]; };
-export const wear = (kind, i, mat) => { const f = (kind === 'board' ? BOARDS : kind === 'gun' ? GUNS : SUITS)[i]?.[kind === 'head' || kind === 'back' ? kind : 'g']; if (!f) return null; return new THREE.Mesh(keep(`${kind}${i}`, f), mat || polish(new THREE.MeshLambertMaterial({ vertexColors: true }), { k: 0.5 })); };
+export const wear = (kind, i, mat) => { const f = (kind === 'board' ? BOARDS : kind === 'gun' ? GUNS : SUITS)[i]?.[kind === 'head' || kind === 'back' ? kind : 'g']; if (!f) return null; return new THREE.Mesh(keep(`${kind}${i}`, f), mat || polish(new Lit({ vertexColors: true }), { k: 0.5 })); };
 // The shapes that fly out of the zappers
 export const SHOTS = { bolt: () => new THREE.CapsuleGeometry(0.05, 0.55, 3, 8).rotateX(Math.PI / 2), bubble: () => new THREE.IcosahedronGeometry(0.3, 2), ball: () => new THREE.IcosahedronGeometry(0.15, 1), bit: () => new THREE.BoxGeometry(0.14, 0.03, 0.2), star: () => mergeGeometries([0, 1, 2, 3, 4].map((i) => new THREE.ConeGeometry(0.08, 0.28, 4).translate(0, 0.14, 0).rotateZ(i * 1.2566))), jelly: () => new THREE.CylinderGeometry(0.16, 0.26, 0.32, 9), fish: () => mergeGeometries([new THREE.SphereGeometry(0.16, 9, 7).scale(0.55, 0.9, 2), new THREE.ConeGeometry(0.17, 0.26, 4).scale(0.35, 1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.4)]) };
 export const clean = (list, i) => (Number.isInteger(i) && i >= 0 && i < list.length ? i : 0);

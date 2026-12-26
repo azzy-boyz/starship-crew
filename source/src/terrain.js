@@ -10,6 +10,12 @@ export function shadeMap(low, spots, x0, z0, w, d, lean = [0.5, 0.35]) {
   x.globalAlpha = 0.5; x.filter = 'blur(6px)'; x.fillStyle = '#000'; x.fillRect((-11 - x0) * kx, (-40 - z0) * kz, 22 * kx, 71 * kz);      // our own ship
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 4; return t;
 }
+// Blends the colours and slopes of the ground's triangles where they meet, so hills roll instead of showing corners.
+export function softGround(g) {
+  g.computeVertexNormals(); const P = g.attributes.position, sum = new Map(), key = (i) => P.getX(i) * 1e4 + P.getZ(i);
+  const all = [g.attributes.color.array, g.attributes.normal.array]; for (let i = 0; i < P.count; i++) { const k = key(i); let s = sum.get(k); if (!s) sum.set(k, (s = [0, 0, 0, 0, 0, 0, 0])); for (let j = 0; j < 3; j++) { s[j] += all[0][i * 3 + j]; s[j + 3] += all[1][i * 3 + j]; } s[6]++; }
+  for (let i = 0; i < P.count; i++) { const s = sum.get(key(i)), l = Math.hypot(s[3], s[4], s[5]) || 1; for (let j = 0; j < 3; j++) { all[0][i * 3 + j] = s[j] / s[6]; all[1][i * 3 + j] = s[j + 3] / l; } }
+}
 // A clear copy of the ground that only shows the sun's shadows.
 export function catcher(geo) { const m = new THREE.Mesh(geo, new THREE.ShadowMaterial({ color: '#0b0a2c', opacity: 0.46, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); m.receiveShadow = true; m.renderOrder = 0.5; m.userData.shadeSet = 1; m.userData.soft = true; return m; }
 const LOOK = {

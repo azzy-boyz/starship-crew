@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { polish } from './fx.js';
 import { PARTS } from './hull.js';
-import { detail, edges, isRound, FINE } from './detail.js';
-import { catcher, shadeMap, groundMaterial, makeGrass } from './terrain.js';
+import { detail, edges, isRound, Lit, cone, cyl, ball, box } from './detail.js';
+import { softGround, catcher, shadeMap, groundMaterial, makeGrass } from './terrain.js';
 
 export const LIFT = [17, 0], GROUND = -9, CENTRE = [100, 0], EDGE = 172;
 const X0 = -78, Z0 = -180, CELL = 3, NX = 119, NZ = 120;
@@ -14,7 +14,7 @@ export const noise = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), u =
 export const far = (x, z, p) => Math.hypot(x - p[0], z - p[1]);
 export const rim = (x, z) => 46 * sm(EDGE - 8, EDGE + 26, far(x, z, CENTRE));     // hills all round, so nobody walks off the edge
 export const mesa = (x, z, p, h) => { const c = far(x, z, p); return c >= 42 ? h : c < 19 ? GROUND + 16 : c < 23 ? lerp(GROUND + 16, GROUND + 7, (c - 19) / 4) : c < 33 ? GROUND + 7 : c < 37 ? lerp(GROUND + 7, GROUND, (c - 33) / 4) : lerp(GROUND, h, sm(37, 42, c)); };
-export const cone = (r, h, s) => new THREE.ConeGeometry(r, h, s), cyl = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s), ball = (r, d = FINE ? 2 : 1) => new THREE.IcosahedronGeometry(r, d), box = (a, b, c) => new THREE.BoxGeometry(a, b, c);
+export { cone, cyl, ball, box };
 export function paint(g, c, k = 1, at = [0, 0, 0], rot, sc) {
   const round = isRound(g); edges(g); g = g.index ? g.toNonIndexed() : g; if (sc) g.scale(...sc); if (rot) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot))); g.translate(...at); if (!round) g.computeVertexNormals(); g.deleteAttribute('uv');
   const n = g.attributes.position.count, C = new Float32Array(n * 3), q = new THREE.Color(c); for (let i = 0; i < n; i += 3) { const v = k * (round ? 1 : 0.94 + 0.12 * hash(i, 3)); for (let j = 0; j < 3; j++) C.set([q.r * v, q.g * v, q.b * v], (i + j) * 3); }
@@ -31,7 +31,7 @@ export function makeLand({ low, seed, shape, clear, metal = '#6d6a92', style = '
     const h00 = H[k], h10 = H[k + 1], h01 = H[k + NX], h11 = H[k + NX + 1]; return a + b < 1 ? h00 + (h10 - h00) * a + (h01 - h00) * b : h11 + (h01 - h11) * (1 - a) + (h10 - h11) * (1 - b);
   };
   const solid = (x, y, z, w, h, d) => { const c = { x0: x - w / 2, x1: x + w / 2, y0: y, y1: y + h, z0: z - d / 2, z1: z + d / 2, on: true }; solids.push(c); return c; };
-  const bodyM = detail(polish(new THREE.MeshLambertMaterial({ vertexColors: true }), { rim: edge, sway })), glowM = polish(new THREE.MeshBasicMaterial({ vertexColors: true }), { sway }), shades = [];
+  const bodyM = detail(polish(new Lit({ vertexColors: true }), { rim: edge, sway })), glowM = polish(new THREE.MeshBasicMaterial({ vertexColors: true }), { sway }), shades = [];
   const prop = (parts, glows, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); if (parts.length) o.add(new THREE.Mesh(mergeGeometries(parts), bodyM)); if (glows.length) o.add(new THREE.Mesh(mergeGeometries(glows), glowM)); group.add(o); return o; };
   const lamp = (x, z, c, r, k = 1) => lamps.push([x, z, new THREE.Color(c), r, k]);
   const glow = (geo, c, x, y, z, o = {}) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, ...o })); m.position.set(x, y, z); group.add(m); return m; };
@@ -57,7 +57,7 @@ export function makeLand({ low, seed, shape, clear, metal = '#6d6a92', style = '
       let r = q.r * l, g = q.g * l, bl = q.b * l; for (const [lx, lz, lc, reach, k] of lamps) { if (Math.abs(lx - x) > reach || Math.abs(lz - z) > reach) continue; const d = Math.hypot(lx - x, lz - z); if (d < reach) { const f = (1 - d / reach) ** 2 * k * 0.55; r += lc.r * f * (0.35 + q.r); g += lc.g * f * (0.35 + q.g); bl += lc.b * f * (0.35 + q.b); } }
       if (t[0][0] === i) { const o = (j * NX + i) * 4; [r, g, bl].forEach((v, k) => { pic[o + k] = Math.min(255, Math.sqrt(Math.max(0, v)) * 255); }); pic[o + 3] = n.y < 0.8 || Math.hypot(x, z) < 21 || Math.hypot(x - 17, z) < 5 ? 0 : 255 * Math.max(0, Math.min(1, lush(x, y, z))); }
       P.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) C.push(r, g, bl); }
-    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const w = (NX - 1) * CELL, d = (NZ - 1) * CELL; group.add(new THREE.Mesh(G, groundMaterial(style, shadeMap(low, shades, X0, Z0, w, d, [-sun[0], -sun[2]]), X0, Z0, w, d))); G.computeVertexNormals(); group.add(catcher(G)); grass = makeGrass(style, low, H, pic, NX, NZ, X0, Z0, CELL); group.add(grass);
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const w = (NX - 1) * CELL, d = (NZ - 1) * CELL; group.add(new THREE.Mesh(G, groundMaterial(style, shadeMap(low, shades, X0, Z0, w, d, [-sun[0], -sun[2]]), X0, Z0, w, d))); softGround(G); group.add(catcher(G)); grass = makeGrass(style, low, H, pic, NX, NZ, X0, Z0, CELL); group.add(grass);
   }
 
   // ---- sky. extra: shader lines that may add to colour c, with v = direction, y = height, t = time, k = wake

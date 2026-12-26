@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { polish, wind } from './fx.js';
 import { PARTS } from './hull.js';
-import { detail, edges, isRound, FINE } from './detail.js';
-import { catcher, shadeMap, groundMaterial, makeGrass } from './terrain.js';
+import { detail, edges, isRound, Lit, cone, cyl, ball, box } from './detail.js';
+import { softGround, catcher, shadeMap, groundMaterial, makeGrass } from './terrain.js';
 
 export const LIFT = [17, 0], GROUND = -9;
 const HEART = [125, 0], CLIFF = [105, -98], LAKE = [92, 92], RUINS = [192, -42], GROVE = [208, 78], CENTRE = [100, 0], EDGE = 172;
@@ -37,13 +37,12 @@ export function makeVerdant(low) {
   const solid = (x, y, z, w, h, d) => { const c = { x0: x - w / 2, x1: x + w / 2, y0: y, y1: y + h, z0: z - d / 2, z1: z + d / 2, on: true }; solids.push(c); return c; };
 
   // ---- materials and tiny modelling kit
-  const bodyM = detail(polish(new THREE.MeshLambertMaterial({ vertexColors: true }), { rim: '#8fe0ff', k: 0.5, sway: 0.0022 })), glowM = polish(new THREE.MeshBasicMaterial({ vertexColors: true }), { sway: 0.0022 });
+  const bodyM = detail(polish(new Lit({ vertexColors: true }), { rim: '#8fe0ff', k: 0.5, sway: 0.0022 })), glowM = polish(new THREE.MeshBasicMaterial({ vertexColors: true }), { sway: 0.0022 });
   const paint = (g, c, k = 1, at = [0, 0, 0], rot, sc) => {
     const round = isRound(g); edges(g); g = g.index ? g.toNonIndexed() : g; if (sc) g.scale(...sc); if (rot) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot))); g.translate(...at); if (!round) g.computeVertexNormals(); g.deleteAttribute('uv');
     const n = g.attributes.position.count, C = new Float32Array(n * 3), q = new THREE.Color(c); for (let i = 0; i < n; i += 3) { const v = k * (round ? 1 : 0.94 + 0.12 * hash(i, 3)); for (let j = 0; j < 3; j++) C.set([q.r * v, q.g * v, q.b * v], (i + j) * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g;
   };
-  const cone = (r, h, s) => new THREE.ConeGeometry(r, h, s), cyl = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s), ball = (r, d = FINE ? 2 : 1) => new THREE.IcosahedronGeometry(r, d), box = (a, b, c) => new THREE.BoxGeometry(a, b, c);
   const prop = (parts, glows, x, y, z, parent = group) => { const o = new THREE.Group(); o.position.set(x, y, z); if (parts.length) o.add(new THREE.Mesh(mergeGeometries(parts), bodyM)); if (glows.length) o.add(new THREE.Mesh(mergeGeometries(glows), glowM)); parent.add(o); return o; };
   const lamps = [];                              // glowing things that tint the ground: x, z, colour, reach
   const lamp = (x, z, c, r, k = 1) => lamps.push([x, z, new THREE.Color(c), r, k]);
@@ -111,7 +110,7 @@ export function makeVerdant(low) {
     for (let i = 0; i < 9; i++) { const a = i * 0.698; b.push(paint(cone(1.3, 9, 5), '#7868a8', 1, [Math.cos(a) * 4.8, 0.7, Math.sin(a) * 4.8], [Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15])); }
     for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.3; b.push(paint(cyl(0.4, 1.1, 11, 6), '#8a78b8', 1, [Math.cos(a) * 5, 18 + (i % 2) * 3, Math.sin(a) * 5], [Math.sin(a) * 0.95, 0, -Math.cos(a) * 0.95])); }
     heart.add(new THREE.Mesh(mergeGeometries(b), bodyM)); }
-  const leafM = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: '#ffb0e0', emissiveIntensity: 0 }), leaf = []; for (let i = 0; i < 15; i++) { const a = i * 2.4, r = 3 + (i % 5) * 2.1; leaf.push(paint(ball(3.3 + (i % 3) * 0.9), ['#4fa8b8', '#6f7fd0', '#58c0a8'][i % 3], 1, [Math.cos(a) * r, 23 + (i % 4) * 1.9, Math.sin(a) * r], null, [1, 0.6, 1])); } heart.add(new THREE.Mesh(mergeGeometries(leaf), leafM));
+  const leafM = new Lit({ vertexColors: true, emissive: '#ffb0e0', emissiveIntensity: 0 }), leaf = []; for (let i = 0; i < 15; i++) { const a = i * 2.4, r = 3 + (i % 5) * 2.1; leaf.push(paint(ball(3.3 + (i % 3) * 0.9), ['#4fa8b8', '#6f7fd0', '#58c0a8'][i % 3], 1, [Math.cos(a) * r, 23 + (i % 4) * 1.9, Math.sin(a) * r], null, [1, 0.6, 1])); } heart.add(new THREE.Mesh(mergeGeometries(leaf), leafM));
   const heartM = new THREE.MeshBasicMaterial({ color: '#ffcf7a' }), core = new THREE.Mesh(ball(1.0), heartM); core.position.set(-3.9, 2.6, 0); core.scale.set(0.6, 1.3, 1); heart.add(core);
   const podM = new THREE.MeshBasicMaterial({ color: '#ffd8a0' }), pods = []; for (let i = 0; i < 34; i++) { const a = i * 2.4, r = 3 + (i % 8) * 1.25; pods.push(ball(0.3, 0).translate(Math.cos(a) * r, 13 + (i % 7) * 1.1, Math.sin(a) * r)); } const podsO = new THREE.Mesh(mergeGeometries(pods), podM); heart.add(podsO);
   lamp(HEART[0], HEART[1], '#ffb868', 30, 1.1); const heartBeam = beam(HEART[0], hy + 24, HEART[1], '#ffd890', 2.2);
@@ -142,7 +141,7 @@ export function makeVerdant(low) {
       let r = q.r * l, g = q.g * l, bl = q.b * l; for (const [lx, lz, lc, reach, k] of lamps) { const d = Math.abs(lx - x) > reach || Math.abs(lz - z) > reach ? 9e9 : Math.hypot(lx - x, lz - z); if (d < reach) { const f = (1 - d / reach) ** 2 * k * 0.55; r += lc.r * f * (0.35 + q.r); g += lc.g * f * (0.35 + q.g); bl += lc.b * f * (0.35 + q.b); } }
       if (t[0][0] === i) { const o = (j * NX + i) * 4; [r, g, bl].forEach((e, k) => { pic[o + k] = Math.min(255, Math.sqrt(e) * 255); }); pic[o + 3] = n.y < 0.8 || y < WATER + 0.7 || Math.hypot(x, z) < 21 || far(x, z, LIFT) < 5 ? 0 : 255 * (nearPath(x, z, 3) || far(x, z, RUINS) < 13 ? 0.12 : 0.95); }
       P.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) C.push(r, g, bl); }
-    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const w = (NX - 1) * CELL, d = (NZ - 1) * CELL, shades = [...trees.map(([x, z, s]) => [x, z, 5 * s, 0.7]), ...palms.map(([x, z, s]) => [x, z, 3.2 * s]), ...shrooms.map(([x, z, s]) => [x, z, 2.4 * s, 0.5]), ...rocks.map(([x, z, s]) => [x, z, 2 * s]), [...HEART, 22, 0.75]]; group.add(new THREE.Mesh(G, groundMaterial('grass', shadeMap(low, shades, X0, Z0, w, d), X0, Z0, w, d))); G.computeVertexNormals(); group.add(catcher(G)); turf = makeGrass('grass', low, H, pic, NX, NZ, X0, Z0, CELL); group.add(turf); }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const w = (NX - 1) * CELL, d = (NZ - 1) * CELL, shades = [...trees.map(([x, z, s]) => [x, z, 5 * s, 0.7]), ...palms.map(([x, z, s]) => [x, z, 3.2 * s]), ...shrooms.map(([x, z, s]) => [x, z, 2.4 * s, 0.5]), ...rocks.map(([x, z, s]) => [x, z, 2 * s]), [...HEART, 22, 0.75]]; group.add(new THREE.Mesh(G, groundMaterial('grass', shadeMap(low, shades, X0, Z0, w, d), X0, Z0, w, d))); softGround(G); group.add(catcher(G)); turf = makeGrass('grass', low, H, pic, NX, NZ, X0, Z0, CELL); group.add(turf); }
 
   // ---- sky and fireflies
   const skyM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, wake: { value: 0 } }, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',

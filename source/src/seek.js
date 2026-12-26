@@ -1,6 +1,7 @@
 // Hide and seek on the ship. Alone you play against robots. With a crew, or in a realm, one person seeks and everyone
 // else hides. Ducking and keeping still puts a cardboard box over you, and lockers can be hidden in too.
 import * as THREE from 'three';
+import { Lit } from './detail.js';
 import { burst, confetti, polish, shadow } from './fx.js';
 import { others } from './crew.js';
 import { net, myId, sendCrew } from './net.js';
@@ -40,7 +41,7 @@ function hidingPlaces(n, away) {
 
 // ---------- robots
 function robot(c, big) {
-  const o = new THREE.Group(), L = (k) => polish(new THREE.MeshLambertMaterial({ color: k })), B = (k) => new THREE.MeshBasicMaterial({ color: k, fog: false }), add = (geo, m, x, y, z) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); o.add(q); return q; }; add(new THREE.CylinderGeometry(0.2, 0.25, 0.36, 12), L(c), 0, 0.28, 0); add(new THREE.SphereGeometry(0.2, 14, 10), L('#f3f1ee'), 0, 0.56, 0); add(new THREE.SphereGeometry(0.16, 12, 8).scale(1, 0.7, 0.6), L('#241c4d'), 0, 0.57, -0.11); for (const s of [-1, 1]) { add(new THREE.SphereGeometry(0.035, 8, 6), B('#8ff5ff'), s * 0.06, 0.58, -0.205); add(new THREE.SphereGeometry(0.07, 8, 6), L('#34315a'), s * 0.13, 0.08, 0); } add(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 5), L('#34315a'), 0, 0.83, 0); add(new THREE.SphereGeometry(0.04, 8, 6), B(c), 0, 0.94, 0);
+  const o = new THREE.Group(), L = (k) => polish(new Lit({ color: k })), B = (k) => new THREE.MeshBasicMaterial({ color: k, fog: false }), add = (geo, m, x, y, z) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); o.add(q); return q; }; add(new THREE.CylinderGeometry(0.2, 0.25, 0.36, 12), L(c), 0, 0.28, 0); add(new THREE.SphereGeometry(0.2, 14, 10), L('#f3f1ee'), 0, 0.56, 0); add(new THREE.SphereGeometry(0.16, 12, 8).scale(1, 0.7, 0.6), L('#241c4d'), 0, 0.57, -0.11); for (const s of [-1, 1]) { add(new THREE.SphereGeometry(0.035, 8, 6), B('#8ff5ff'), s * 0.06, 0.58, -0.205); add(new THREE.SphereGeometry(0.07, 8, 6), L('#34315a'), s * 0.13, 0.08, 0); } add(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 5), L('#34315a'), 0, 0.83, 0); add(new THREE.SphereGeometry(0.04, 8, 6), B(c), 0, 0.94, 0);
   if (big) { o.scale.setScalar(1.75); const m = new THREE.MeshBasicMaterial({ color: '#ffe06a', transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), beam = add(new THREE.ConeGeometry(1.15, 2.7, 18, 1, true).translate(0, -1.35, 0).rotateX(Math.PI / 2 - 0.16), m, 0, 0.6, -0.2); o.userData.beam = beam; } G.inside.add(o); return o;
 }
 const NAMES = ['Pip-Pop', 'Clank', 'Beeps', 'Toggle', 'Widget', 'Sprocket'], HUES = ['#ff6f7a', '#4d9bff', '#5dffa0', '#ffd04a', '#d79aff', '#ff9ac0'];

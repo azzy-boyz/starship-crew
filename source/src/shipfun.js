@@ -1,5 +1,6 @@
 // Things to do on the ship between trips: workbench, target practice, arcade, jukebox, hoop, gravity dial and trophies.
 import * as THREE from 'three';
+import { Lit } from './detail.js';
 import { polish, burst, confetti, hearts } from './fx.js';
 import { makeBall } from './ball.js';
 import { shop, addDust, setTargets } from './action.js';
@@ -10,7 +11,7 @@ const { sfx } = audio, BOSS = { verdant: 'Old Thornback', cinder: 'The Furnace K
 let G, ball, tiles, range = null, song = 0, shelf = [], hoop, score = 0;
 
 export function setupShip(game) {
-  G = game; const { inside, thing, spots, colliders, save, toast, S, P } = G, B = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), fog: false }), L = (c) => polish(new THREE.MeshLambertMaterial({ color: c })), mesh = (g, m, x, y, z, p = inside) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); p.add(o); return o; }, tell = (id, v = 0) => sendCrew({ t: 'act', a: [6, id, v] }), powered = (f) => () => (G.W.powered ? f() : toast('Nothing happens. There is no power.'));
+  G = game; const { inside, thing, spots, colliders, save, toast, S, P } = G, B = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), fog: false }), L = (c) => polish(new Lit({ color: c })), mesh = (g, m, x, y, z, p = inside) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); p.add(o); return o; }, tell = (id, v = 0) => sendCrew({ t: 'act', a: [6, id, v] }), powered = (f) => () => (G.W.powered ? f() : toast('Nothing happens. There is no power.'));
   thing(spots.bench, () => 'Use the workbench', () => shop(), { r: 2.6 });
 
   // ---- target practice

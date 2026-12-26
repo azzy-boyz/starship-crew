@@ -1,11 +1,12 @@
 // Frostfall: a frozen sea with a city under the ice, a dark lighthouse, and a trail of snow people. Its flags start with "f."
 import * as THREE from 'three';
+import { Lit } from './detail.js';
 import { makeLand, GROUND, CENTRE, lerp, sm, noise, far, mesa, paint, cone, cyl, ball, box, hash } from './land.js';
 
 const SEA = [112, 0], R = 64, ICE = GROUND - 1, DEEP = -27, HOUSE = [62, -80], TOWER = [128, -118], POND = [92, 118], MAZE = [212, -38];
 const MIRRORS = [[77, -45], [147, -45], [147, 35]], RIGHT = [0, 2, 5];
 const FOLK = [[37, 34], [50, 72], [34, 108], [56, 136], [80, 150]], BURIED = [106, 156];
-const FOG = ['#b4bfe8', 0.0085];
+const FOG = ['#9fb0e2', 0.0058];
 const ways = [[[20, 0], SEA], [[50, -30], HOUSE], [[20, 0], HOUSE], [HOUSE, TOWER], [[176, -20], MAZE], [[95, 60], POND], [[40, 30], POND]];
 const nearWay = (x, z, w) => ways.some(([p, q]) => { const dx = q[0] - p[0], dz = q[1] - p[1], t = Math.min(1, Math.max(0, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t) < w; });
 
@@ -52,7 +53,7 @@ export function makeFrost(low) {
     prop(B, G, SEA[0], DEEP, SEA[1]); }
   // the Tide Bell, and the bubble that carries you back up
   prop([paint(cyl(2.8, 3.2, 0.5, 10), STONE, 1, [0, 0.2, 0]), paint(box(0.5, 6, 0.5), STONE, 1, [-2.3, 3, 0]), paint(box(0.5, 6, 0.5), STONE, 1, [2.3, 3, 0]), paint(box(5.4, 0.6, 0.7), STONE, 1, [0, 6.1, 0])], [], SEA[0], DEEP, SEA[1] + 21); solid(SEA[0], DEEP, SEA[1] + 21, 5.4, 0.45, 5); solid(SEA[0] - 2.3, DEEP, SEA[1] + 21, 0.5, 6, 0.5); solid(SEA[0] + 2.3, DEEP, SEA[1] + 21, 0.5, 6, 0.5);
-  const bell = new THREE.Group(); const bellM = new THREE.MeshLambertMaterial({ color: '#ffc86a', flatShading: true, emissive: '#ff9a3a', emissiveIntensity: 0.15 }); bell.add(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.5, 2.3, 9).translate(0, -1.4, 0), bellM), new THREE.Mesh(ball(0.62).translate(0, -0.3, 0), bellM), new THREE.Mesh(ball(0.35).translate(0, -2.7, 0), bellM)); bell.position.set(SEA[0], DEEP + 5.7, SEA[1] + 21); group.add(bell); lamp(SEA[0], SEA[1] + 21, '#ffc86a', 11, 1.5);
+  const bell = new THREE.Group(); const bellM = new Lit({ color: '#ffc86a', emissive: '#ff9a3a', emissiveIntensity: 0.15 }); bell.add(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.5, 2.3, 9).translate(0, -1.4, 0), bellM), new THREE.Mesh(ball(0.62).translate(0, -0.3, 0), bellM), new THREE.Mesh(ball(0.35).translate(0, -2.7, 0), bellM)); bell.position.set(SEA[0], DEEP + 5.7, SEA[1] + 21); group.add(bell); lamp(SEA[0], SEA[1] + 21, '#ffc86a', 11, 1.5);
   const pearl = glow(ball(0.55, 1), '#c8f4ff', SEA[0], DEEP + 2.2, SEA[1] + 17), bubble = glow(ball(1.6, 2), '#a8ecff', SEA[0], DEEP + 1.7, SEA[1] - 12, { transparent: true, opacity: 0.35, depthWrite: false }); lamp(SEA[0], SEA[1] - 12, '#a8ecff', 9, 1.4); const shaft = beam(SEA[0], DEEP, SEA[1], '#ffe8b0', 2.6, 17);
 
   // ---- the lighthouse
@@ -61,7 +62,7 @@ export function makeFrost(low) {
   // ---- three mirrors, each turned by hand. The light leaves in the direction the mirror points.
   const lightM = new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), ray = () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1, 6).rotateX(Math.PI / 2).translate(0, 0, 0.5), lightM); m.visible = false; m.frustumCulled = false; group.add(m); return m; }, rays = [ray(), ray(), ray(), ray()], a3 = new THREE.Vector3(), b3 = new THREE.Vector3();
   const shine = (m, a, b) => { m.visible = true; a3.set(...a); b3.set(...b); m.position.copy(a3); m.scale.set(1, 1, a3.distanceTo(b3)); m.lookAt(b3); };
-  const mirrors = MIRRORS.map(([x, z], i) => { prop([paint(cyl(1.2, 1.5, 0.4, 8), STONE, 1, [0, 0.15, 0]), paint(cyl(0.18, 0.25, 1.5, 6), '#5a6298', 1, [0, 0.9, 0])], [paint(ball(0.16, 0), ['#ff8fb8', '#8fffb8', '#8fc8ff'][i], 1.5, [0, 0.5, 1.2])], x, ICE, z); solid(x, ICE, z, 1.2, 1.8, 1.2); const o = new THREE.Group(); o.add(new THREE.Mesh(mergeDisc(), new THREE.MeshLambertMaterial({ color: '#ffd06a', flatShading: true })), new THREE.Mesh(new THREE.CircleGeometry(0.85, 14).rotateY(Math.PI / 2).translate(0.13, 0, 0), new THREE.MeshBasicMaterial({ color: '#dff6ff' })), new THREE.Mesh(cone(0.22, 0.7, 5).rotateZ(-Math.PI / 2).translate(1.1, -0.95, 0), new THREE.MeshBasicMaterial({ color: '#ffd06a' }))); o.position.set(x, ICE + 2.3, z); group.add(o); return { x, z, y: ICE + 2.3, o, k: [3, 6, 1][i], r: null, lit: false }; });
+  const mirrors = MIRRORS.map(([x, z], i) => { prop([paint(cyl(1.2, 1.5, 0.4, 8), STONE, 1, [0, 0.15, 0]), paint(cyl(0.18, 0.25, 1.5, 6), '#5a6298', 1, [0, 0.9, 0])], [paint(ball(0.16, 0), ['#ff8fb8', '#8fffb8', '#8fc8ff'][i], 1.5, [0, 0.5, 1.2])], x, ICE, z); solid(x, ICE, z, 1.2, 1.8, 1.2); const o = new THREE.Group(); o.add(new THREE.Mesh(mergeDisc(), new Lit({ color: '#ffd06a' })), new THREE.Mesh(new THREE.CircleGeometry(0.85, 14).rotateY(Math.PI / 2).translate(0.13, 0, 0), new THREE.MeshBasicMaterial({ color: '#dff6ff' })), new THREE.Mesh(cone(0.22, 0.7, 5).rotateZ(-Math.PI / 2).translate(1.1, -0.95, 0), new THREE.MeshBasicMaterial({ color: '#ffd06a' }))); o.position.set(x, ICE + 2.3, z); group.add(o); return { x, z, y: ICE + 2.3, o, k: [3, 6, 1][i], r: null, lit: false }; });
   function mergeDisc() { return new THREE.CylinderGeometry(1, 1, 0.2, 14).rotateZ(Math.PI / 2); }
 
   // ---- three pieces of the lens: on the ice tower, under the pond, inside the maze
@@ -81,7 +82,7 @@ export function makeFrost(low) {
   prop([paint(new THREE.SphereGeometry(2.4, 10, 5, 0, 6.283, 0, 1.57), '#e8f0ff', 1), paint(cyl(0.95, 0.95, 1.6, 9), '#d0dcfa', 1, [-1.9, 0.6, 1.1], [Math.PI / 2, 0, 1.0])], [paint(ball(0.5, 1), '#ffb86a', 1.4, [-2.2, 0.6, 1.4], null, [1, 1, 1])], 34, GROUND, -10); solid(34, GROUND, -10, 3.6, 2.4, 3.6);
 
   const snow = new THREE.Color('#d4e2ff'), blue = new THREE.Color('#8fabea'), cliff = new THREE.Color('#8fa8e0'), deep = new THREE.Color('#2f4a80'), path = new THREE.Color('#c4d0f4');
-  L.ground((q, x, y, z, n) => { q.copy(snow).lerp(blue, noise(x / 14, z / 14) * 0.7); if (nearWay(x, z, 2.5)) q.lerp(path, 0.8); if (n.y < 0.72) q.copy(cliff); if (y < ICE - 0.6) q.copy(deep); }, [-0.6, 0.5, -0.35], 0.42, (x, y, z) => (y < ICE + 0.6 || far(x, z, POND) < 11 || nearWay(x, z, 2.5) ? 0 : 0.75 * sm(0.45, 0.7, noise(x / 8, z / 8))));
+  L.ground((q, x, y, z, n) => { q.copy(snow).lerp(blue, noise(x / 14, z / 14) * 0.7); if (nearWay(x, z, 2.5)) q.lerp(path, 0.8); if (n.y < 0.72) q.copy(cliff); if (y < ICE - 0.6) q.copy(deep); }, [-0.6, 0.5, -0.35], 0.26, (x, y, z) => (y < ICE + 0.6 || far(x, z, POND) < 11 || nearWay(x, z, 2.5) ? 0 : 0.75 * sm(0.45, 0.7, noise(x / 8, z / 8))));
   L.makeSky('#ffc4b4', '#4a62c0', `c=mix(c,vec3(.95,.62,.72),exp(-pow((y-.16)*8.,2.))*.45);float a=sin(v.x*4.+sin(v.z*3.+t*.08)*1.6);c+=smoothstep(.6,1.,a)*smoothstep(.2,.45,y)*(1.-smoothstep(.5,.9,y))*vec3(.05,.35,.32);
     vec3 m=normalize(vec3(-.6,.17,-.35));float k=dot(v,m);c+=smoothstep(.9965,.9972,k)*vec3(1.,.9,.7);c+=pow(max(k,0.),30.)*vec3(.5,.3,.15);`, 0.35);
   L.makeDots('#ffffff', 420, [0.9, -1.5, 0.4], 30, 0);

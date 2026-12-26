@@ -39,7 +39,7 @@ const cleanName = (n) => (typeof n === 'string' ? n.replace(/[^\p{L}\p{N} _.-]/g
 export const cleanText = (s) => (typeof s === 'string' ? s.replace(/[\p{C}\u2028\u2029]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : '');
 const cleanSuit = (s) => clean(SUITS, s), cleanBoard = (s) => clean(BOARDS, s), cleanGun = (s) => clean(GUNS, s);
 const cleanWorld = (w) => ({ e: Number.isFinite(w?.e) ? w.e : 0, cells: [0, 1, 2].map((i) => (w?.cells?.[i] ? 1 : 0)), powered: w?.powered === true, loc: LOCS.includes(w?.loc) ? w.loc : 'space', ln: Number.isFinite(w?.ln) ? w.ln : 0, flags: Object.fromEntries(Object.keys(w?.flags || {}).filter((k) => FLAG.test(k)).slice(0, 80).map((k) => [k, 1])) });
-const LOCS = ['space', 'verdant', 'cinder', 'frost', 'echo', 'home'], FLAG = /^[a-z][a-z0-9.]{0,11}$/;
+export const LOCS = ['space', 'verdant', 'cinder', 'frost', 'echo', 'home'], FLAG = /^[a-z][a-z0-9.]{0,11}$/;
 const pubOk = (p) => typeof p === 'string' && /^[A-Za-z0-9+/]{87}=$/.test(p);
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* kept for this visit only */ } };
 // Strangers never see a typed name. In a realm everyone gets a made-up one.
@@ -118,7 +118,7 @@ const newSecret = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 function empty() { for (const [i, p] of net.crew) { closePc(p); H.left(i, p, true); } net.crew.clear(); guests.clear(); }
 async function board(secret, { host, code, name, world, realm = -1, hostId = '' }) {
   if (ship) room({ k: 'bye' }); if (net.realm >= 0) lobbySay(true); empty(); net.realm = realm; net.mine = host === me.pub; net.shipName = name; net.host = code; if (ship?.topic) links.forEach((l) => l.unsub(ship.topic));
-  ship = { host, world, at: 0, hostId }; H.boarded({ mine: net.mine, realm, name, world, crew: [] }, true); await setSecret(secret); H.changed(); tellFriends();
+  ship = { host, world, at: 0, hostId }; H.boarded({ mine: net.mine, realm, hostId, name, world, crew: [] }, true); await setSecret(secret); H.changed(); tellFriends();
 }
 const goHome = (move) => { if (move || !ship) { const w = cleanWorld(H.ownWorld()); w.e = Date.now(); board(newSecret(), { host: me.pub, code: me.code, name: my().n, world: w }); } };
 function endKnock() { clearInterval(knocking?.timer); knocking = null; }
@@ -131,7 +131,7 @@ export async function visit(code) {
 function answerKnock(pub, o) {
   const no = (why) => mail(pub, { t: 'no', k: o.k, why }); if (typeof o.id !== 'string' || !ship) return;
   if (book.blocked[pub]) return no('blocked'); if (!net.mine) return no('away'); if (net.crew.size >= MAX_CREW - 1 && !net.crew.has(o.id)) return no('full');
-  guests.set(pub, o.id); mail(pub, { t: 'welcome', k: o.k, key: ship.secret, i: id, n: my().n, world: ship.world });
+  guests.set(pub, o.id); mail(pub, { t: 'welcome', k: o.k, key: ship.secret, i: id, n: my().n, world: { ...ship.world, loc: H.loc() } });
 }
 
 // ---------- on board: everything here is locked with the ship's secret
@@ -139,11 +139,11 @@ const upMask = () => links.reduce((m, l, i) => m | (l.up ? 1 << i : 0), 0);
 async function room(o, only) { const s = ship; if (!s?.key) return; const b = await seal(s.key, { f: id, m: tick(), ...o }); links.forEach((l, i) => { if (only === undefined || i === only) l.pub(s.topic, b); }); }
 function shout(o) { const m = tick(), s = JSON.stringify({ f: id, m, ...o }); for (const p of net.crew.values()) if (p.direct) try { p.dc.send(s); } catch { /* the message servers carry it too */ } room({ ...o, m }); }
 let parting = null, closing = false;                                                            // a goodbye made ready in advance, because a closing page has no time to lock one
-const hello = () => { if (closing) return; const S = ship; if (S?.key) seal(S.key, { f: id, m: tick(), k: 'bye' }).then((b) => { parting = { topic: S.topic, b }; }); return room({ k: 'hi', b: upMask(), h: document.hidden ? 1 : 0, ...(net.realm >= 0 ? { w: { loc: ship?.world.loc, ln: ship?.world.ln } } : { w: ship?.world }), e: eph?.pub, ...(net.realm >= 0 && net.reported.size ? { r: [...net.reported].slice(-6) } : {}), ...who() }); };
+const hello = () => { if (closing) return; const S = ship; if (S?.key) seal(S.key, { f: id, m: tick(), k: 'bye' }).then((b) => { parting = { topic: S.topic, b }; }); return room({ k: 'hi', b: upMask(), h: document.hidden ? 1 : 0, ...(net.realm >= 0 ? { w: {} } : { w: ship?.world }), e: eph?.pub, ...(net.realm >= 0 && net.reported.size ? { r: [...net.reported].slice(-6) } : {}), ...who() }); };
 function hear(o, via) {
   if (!o || typeof o.f !== 'string' || o.f === id || !/^[0-9a-f]{12}$/.test(o.f) || (via && via.id !== o.f) || (o.to && o.to !== id) || net.muted.has(o.f)) return; const open = net.realm >= 0;
   let p = net.crew.get(o.f);
-  if (o.k === 'p') { if (p && (via || !p.direct)) { p.seen = Date.now(); if (Array.isArray(o.p) && o.p.length === 6 && o.p.every((v) => typeof v === 'number' && Math.abs(v) < 1e4)) H.moved([o.f, ...o.p]); } return; }
+  if (o.k === 'p') { if (p && (via || !p.direct)) { p.seen = Date.now(); if (Array.isArray(o.p) && o.p.length === 6 && o.p.every((v) => typeof v === 'number' && Math.abs(v) < 1e5)) H.moved([o.f, ...o.p]); } return; }
   if (!once(o.f + o.m)) return;
   if (o.k === 'bye') { if (p) dropCrew(p); return; }
   if (!p) { if (o.k !== 'hi' || net.crew.size >= (open ? 11 : MAX_CREW - 1)) return; p = { id: o.f, name: cleanName(o.n), suit: cleanSuit(o.s), board: cleanBoard(o.bo), gun: cleanGun(o.gu), tries: 0, next: 0, b: 0, seen: Date.now() }; net.crew.set(p.id, p); H.joined(p); H.changed(); hello(); }
@@ -153,19 +153,16 @@ function hear(o, via) {
     if (!p.e && pubOk(o.e)) { p.e = o.e; H.changed(); }                 // the first key we see from someone is the one we keep
     p.b = o.b | 0; p.hid = !!o.h; const n = cleanName(o.n), s = cleanSuit(o.s), bo = cleanBoard(o.bo), gu = cleanGun(o.gu); if (n !== p.name || s !== p.suit || bo !== p.board || gu !== p.gun) { p.name = n; p.suit = s; p.board = bo; p.gun = gu; H.joined(p, true); H.changed(); }
     if (!o.w) return; const w = cleanWorld(o.w), W = ship.world; if (!open && w.e !== W.e) return;
-    if (w.ln > W.ln && lnOk(w.ln)) { W.ln = w.ln; W.loc = w.loc; H.event({ t: 'arrive', loc: w.loc }); } if (open) return;                 // a realm shares only where the ship is
+    if (open) return;                 // people in a realm share nothing but the ship itself
     if (Object.keys(w.flags).some((k) => !W.flags[k])) { Object.assign(W.flags, w.flags); H.event({ t: 'world', world: W }); }
     if ((w.powered && !W.powered) || w.cells.some((c, i) => c && !W.cells[i])) { W.powered ||= w.powered; W.cells = W.cells.map((c, i) => c || w.cells[i]); H.event({ t: 'world', world: W }); }
   } else if (o.k === 'flag' && FLAG.test(o.g)) { if (open || !ship.world.flags[o.g]) { if (!open) ship.world.flags[o.g] = 1; H.event({ t: 'flag', k: o.g, id: p.id }, p.name); } }
   else if (o.k === 'act') { if (!Array.isArray(o.a) || o.a.length > 8 || o.a.length < 2 || !o.a.every((v) => typeof v === 'number' && Math.abs(v) < 1e4)) return; const t = Date.now(); p.aT = Math.min(40, (p.aT ?? 40) + (t - (p.aL || t)) * 0.03); p.aL = t; if (p.aT < 1) return; p.aT--; H.event({ t: 'act', a: o.a, id: p.id }, p.name); }
   else if (o.k === 'fa' || o.k === 'fy' || o.k === 'fz' || o.k === 'fn') { if (o.to === id) friendTalk(p, o); }
-  else if (open && !['emote', 'lock', 'note', 'jump', 'leave', 'say', 'rep'].includes(o.k)) return;             // no shared ship, friend requests or direct links between strangers
+  else if (open && !['emote', 'note', 'say', 'rep'].includes(o.k)) return;             // no shared ship, friend requests or direct links between strangers
   else if (o.k === 'note' && Number.isInteger(o.n)) H.event({ t: 'note', n: o.n, id: p.id }, p.name);
-  else if (o.k === 'leave' && LOCS.includes(o.loc)) H.event({ t: 'leave', to: o.loc, id: p.id }, p.name);
-  else if (o.k === 'jump' && LOCS.includes(o.loc) && o.ln > ship.world.ln && lnOk(o.ln)) { ship.world.ln = o.ln; ship.world.loc = o.loc; H.event({ t: 'jump', to: o.loc }, p.name); }
   else if (o.k === 'cell' && [0, 1, 2].includes(o.i)) { if (!ship.world.cells[o.i]) { ship.world.cells[o.i] = 1; H.event({ t: 'cell', i: o.i }, p.name); } }
   else if (o.k === 'power') { if (!ship.world.powered) { ship.world.powered = true; ship.world.cells = [1, 1, 1]; H.event({ t: 'power' }, p.name); } }
-  else if (o.k === 'lock' && (o.to2 === 'in' || o.to2 === 'out')) H.event({ t: 'lock', to: o.to2 }, p.name);
   else if (o.k === 'emote' && Number.isInteger(o.e) && o.e >= 0 && o.e < 6) H.event({ t: 'emote', id: p.id, k: o.e }, p.name);
   else if (o.k === 'rep') voteOff(o.i, p.id);
   else if (o.k === 'say') { const s = cleanText(o.s); if (s && !net.quiet.has(p.id) && !p.off && s !== p.last && spare(p, 'say')) { p.last = s; setTimeout(() => { if (p.last === s) p.last = ''; }, 5000); } else return; H.event({ t: 'say', s, id: p.id }, p.name); }
@@ -222,11 +219,9 @@ export function sendCrew(o) {
   }
   if (o.t === 'befriend') return askFriend(net.crew.get(o.id)); if (o.t === 'say') { return shout({ k: 'say', s: cleanText(o.s) }); }
   const w = ship.world;
-  if (o.t === 'flag') { w.flags[o.k] = 1; shout({ k: 'flag', g: o.k }); } else if (o.t === 'note') shout({ k: 'note', n: o.n }); else if (net.realm >= 0 && !['emote', 'lock', 'jump', 'leave'].includes(o.t)) return;
-  else if (o.t === 'leave') shout({ k: 'leave', loc: o.to });
-  else if (o.t === 'jump') { w.loc = o.to; w.ln = net.realm >= 0 ? Math.max(Date.now(), w.ln + 1) : w.ln + 1; shout({ k: 'jump', loc: w.loc, ln: w.ln }); }
+  if (o.t === 'flag') { w.flags[o.k] = 1; shout({ k: 'flag', g: o.k }); } else if (o.t === 'note') shout({ k: 'note', n: o.n }); else if (net.realm >= 0 && o.t !== 'emote') return;
   else if (o.t === 'cell') { w.cells[o.i] = 1; shout({ k: 'cell', i: o.i }); } else if (o.t === 'power') { w.powered = true; w.cells = [1, 1, 1]; shout({ k: 'power' }); }
-  else if (o.t === 'lock') shout({ k: 'lock', to2: o.to }); else if (o.t === 'emote') shout({ k: 'emote', e: o.k });
+  else if (o.t === 'emote') shout({ k: 'emote', e: o.k });
   else if (o.t === 'reset' && net.mine) { ship.world = cleanWorld({ e: Date.now() }); for (const p of guests.keys()) mail(p, { t: 'world', world: ship.world }); }
   else if (o.t === 'kick' && net.mine) { const p = net.crew.get(o.id); if (p) kick(p); }
 }
@@ -246,17 +241,14 @@ export async function sendMe(o) {
 }
 
 // ---------- realms: open places anyone can join. Nobody hosts them, so they carry on whoever leaves.
-const lobby = new Map(), LOBBY = 'starship-crew/lobby/3'; let watching = 0;
+const lobby = new Map(), LOBBY = 'starship-crew/lobby/4'; let watching = 0;
 const lobbySay = (gone) => { const b = te.encode(JSON.stringify({ f: id, r: gone ? -1 : net.realm })); links.forEach((l) => l.pub(LOBBY, b)); };
 function lobbyHear(b) { if (b.length > 60) return; try { const o = JSON.parse(td.decode(b)); if (!/^[0-9a-f]{12}$/.test(o.f) || lobby.size > 400) return; if (REALMS[o.r]) lobby.set(o.f, { r: o.r, t: Date.now() }); else lobby.delete(o.f); H.changed(); } catch { /* not ours */ } }
 export const watchRealms = (on) => { watching = on; links.forEach((l) => (on ? l.sub(LOBBY) : l.unsub(LOBBY))); };
-// In a realm the newest trip wins, and trips are numbered by the clock, so nobody can claim one from the far future.
-const lnOk = (n) => net.realm < 0 || n < Date.now() + 300000;
-export const shipLoc = () => ship?.world.loc;
 export const realmCount = (r) => { let n = 0; for (const x of lobby.values()) if (x.r === r) n++; return n; };
 export async function joinRealm(r) {
   if (!net.on || !REALMS[r]) return; if (r !== net.realm && realmCount(r) >= REALM_MAX) return H.refused('full'); endKnock();
-  await board(hex(await sha('starship-open-realm-3', String(r))), { host: 'realm', code: 'realm' + r, name: REALMS[r], world: cleanWorld({ powered: true }), realm: r }); lobbySay();
+  await board(hex(await sha('starship-open-realm-4', String(r))), { host: 'realm', code: 'realm' + r, name: REALMS[r], world: cleanWorld({ powered: true }), realm: r }); lobbySay();
 }
 // Nobody runs the realms, so a report is a vote: once two different players on the ship have reported someone, every game
 // there stops showing what that person types.
