@@ -52,11 +52,11 @@ export function crewPanel(body, g) {
   const code = () => { const c = tidyCode(input.value); if (c.length !== 8) { g.toast('A crew code has 8 letters and numbers.'); return ''; } if (c === net.code) { g.toast('That is your own code. Give it to a friend.'); return ''; } return c; };
   form.onsubmit = (e) => { e.preventDefault(); const c = code(); if (c) { g.close(); visit(c); } };
   const join = el('button', 'Visit', 'main'), add = btn('Add friend', () => { const c = code(); if (c) sendMe({ t: 'add', code: c }); }); join.type = 'submit'; add.type = 'button';
-  form.append(input, join, add); form.hidden = net.realm >= 0; body.append(...(net.realm >= 0 ? [] : [btn('Online realms: play with anyone', g.realms, 'wide realmbtn')]), top, form, low); live = { top, low, g }; refreshPanel();
+  form.append(input, join, add); form.hidden = net.realm >= 0; body.append(...(net.realm >= 0 ? [] : [btn('Online realms: share a ship with anyone', g.realms, 'wide realmbtn')]), top, form, low); live = { top, low, g }; refreshPanel();
 }
 export function closeCrew() { live = realms = null; }
 let realms = null;
-export function realmPanel(body, g) { const l = el('div', '', 'live'); body.append(el('p', `Explore Verdant Hollow with anyone who is online, up to ${REALM_MAX} in each realm. You talk with set phrases, and nobody sees your real name. Quest steps count for everyone nearby, and you keep what you find.`), l); realms = { l, g }; refreshRealms(); }
+export function realmPanel(body, g) { const l = el('div', '', 'live'); body.append(el('p', `Each realm is one big ship that everyone in it shares, up to ${REALM_MAX} at a time. You all start on board, and anyone can use the star map to fly the whole crew to a world. You talk with set phrases, and nobody sees your real name.`), l); realms = { l, g }; refreshRealms(); }
 export function refreshRealms() {
   if (!realms) return; const { l, g } = realms; l.replaceChildren(); if (!net.on) return l.append(el('p', 'Connecting. If this takes long, check your internet.', 'note'));
   REALMS.forEach((n, i) => { const c = realmCount(i), here = net.realm === i, r = row(n, here ? 'You are here' : c ? `${c} playing` : 'Empty', ...(here ? [] : [btn(c >= REALM_MAX ? 'Full' : 'Join', () => { g.close(); joinRealm(i); }, c && c < REALM_MAX ? 'main' : '')])); r.classList.toggle('online', c > 0); l.append(r); });
@@ -66,8 +66,8 @@ export function refreshPanel() {
   if (!live) return; const { top, low, g } = live; top.replaceChildren(); low.replaceChildren();
   if (!net.on) { top.append(el('p', 'Connecting. If this takes long, check your internet. You can keep playing meanwhile.', 'note')); return; }
   if (net.realm >= 0) {
-    top.append(el('p', `You are in the ${REALMS[net.realm]} realm. Everyone here is shown with a made-up name.`)); low.append(btn('Go back to my ship', () => { g.close(); visit(net.code); }, 'wide'));
-    if (net.crew.size) low.append(el('h3', 'In this realm')); for (const p of net.crew.values()) low.append(row(p.name, '', btn('Hide player', () => mute(p.id)))); return;
+    top.append(el('p', `You are on the ${REALMS[net.realm]} realm's ship with everyone else who joined it. Names here are made up. Use the star map on the Bridge to fly somewhere together.`)); low.append(btn('Go back to my ship', () => { g.close(); visit(net.code); }, 'wide'));
+    if (net.crew.size) low.append(el('h3', 'On this ship')); for (const p of net.crew.values()) low.append(row(p.name, '', btn('Hide player', () => mute(p.id)))); return;
   }
   const mine = el('div', '', 'mycode'); mine.append(el('span', 'Your crew code'), el('strong', showCode(net.code)), btn('Copy invite link', async (e) => { const b = e.currentTarget, url = location.origin + location.pathname + '#' + net.code; try { await navigator.clipboard.writeText(url); b.textContent = 'Copied'; } catch { g.toast(url); } }));
   top.append(mine, el('p', 'Anyone with your code can visit while you are online. Friends can see when you are online and drop in.', 'note'));

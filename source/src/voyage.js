@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { makeVerdant, LIFT, GROUND } from './verdant.js';
 import { spots } from './ship.js';
 import { others } from './crew.js';
-import { net, sendCrew } from './net.js';
+import { net, sendCrew, shipLoc } from './net.js';
 import * as audio from './audio.js';
 const { sfx } = audio;
 
@@ -67,16 +67,22 @@ export function goIn(quiet) { const { S, P } = G; S.out = false; P.pos.set(6.3, 
 
 // ---------- jumping
 export function askJump(to) {
-  const { S, W } = G; if (S.jump || W.loc === to) return; if (net.realm >= 0) return G.toast('This ship stays in the realm. Use your own ship to fly.');
+  const { S, W } = G; if (S.jump || W.loc === to) return;
+  if (net.realm >= 0 && net.crew.size) {           // strangers get a warning first, and nobody can hold the ship back by staying outside
+    if (S.leave) return G.toast(`The ship is already leaving for ${LABEL[S.leave.to]}.`); const wait = Math.ceil((rested - performance.now()) / 1000);
+    if (wait > 0) return G.toast(`The engine is cooling down. Try again in ${wait} seconds.`); sendCrew({ t: 'leave', to }); return departure(to);
+  }
   if ([...others.values()].some((o) => o.flags & 4)) return G.toast('Someone is still outside. Wait until everyone is back on board.');
   sendCrew({ t: 'jump', to }); jump(to);
 }
-export function jump(to, name) { const { S } = G; if (S.out) goIn(); S.lock = 'in'; S.jump = { t: 0, to, go: false, n: 0 }; sfx.jump(); G.toast(name ? `${name} set a course for ${LABEL[to]}. Hold on!` : `Course set for ${LABEL[to]}. Hold on!`); }
+let rested = 0; const LEAVE = 15;
+export function departure(to, name, id) { const { S } = G; if (S.jump || S.leave) return; S.leave = { to, id, t: LEAVE, said: false }; sfx.beep(); G.toast(`${name || 'You'} set a course for ${LABEL[to]}. Leaving in ${LEAVE} seconds.${S.out ? ' Get back to the ship!' : ''}`); G.objective(); }
+export function jump(to, name) { const { S } = G; S.leave = null; if (S.out) goIn(); S.lock = 'in'; S.jump = { t: 0, to, go: false, n: 0 }; sfx.jump(); G.toast(name ? `${name} set a course for ${LABEL[to]}. Hold on!` : `Course set for ${LABEL[to]}. Hold on!`); }
 export const LABEL = { space: 'open space', verdant: 'Verdant Hollow' };
-export function arrive(loc) { G.S.jump = null; G.W.loc = loc; if (loc === 'space' && G.S.out) goIn(true); G.keep(); place(); G.objective(); }
+export function arrive(loc) { rested = performance.now() + 45000; G.S.jump = null; G.W.loc = loc; if (loc === 'space' && G.S.out) goIn(true); G.keep(); place(); G.objective(); }
 
 export function goal() {
-  const { W, S } = G; if (S.jump) return `Jumping to ${LABEL[S.jump.to]}.`;
+  const { W, S } = G; if (S.jump) return `Jumping to ${LABEL[S.jump.to]}.`; if (S.leave) return `Leaving for ${LABEL[S.leave.to]} in a few seconds.${S.out ? ' Get back to the ship!' : ''}`;
   if (W.loc === 'space') return has('v.done') ? 'Verdant Hollow is awake. Fly back any time, or look for what is still hidden.' : 'Set a course for Verdant Hollow on the star map, on the Bridge.';
   if (has('v.done')) return has('v.box') ? 'You found the first piece of the map. More worlds are coming.' : has('v.key') ? 'The strange key fits the black crate in the Cargo Bay.' : 'Verdant Hollow is awake. But a purple tree still moves when nobody is looking.';
   if (has('v.heart')) return 'Plant the Star Seed in the reactor, in the Engine Room.';
@@ -96,6 +102,9 @@ export const heardNote = (n) => { if (V && G.S.out) light(n); };
 const seen = { was: false, away: 0 }, to = new THREE.Vector3();
 export function tick(dt, T, eye, dir, px) {
   const { S, P, W } = G; S.shake = Math.max(0, (S.shake || 0) - dt * 0.35);
+  if (S.leave) { const l = S.leave; l.t -= dt; if (l.t < 5 && !l.said) { l.said = true; sfx.beep(); if (S.out) G.toast('Leaving in 5 seconds. You will be beamed aboard.'); }
+    if (l.t <= 0 && !l.id) { S.leave = null; if (W.loc !== l.to) { sendCrew({ t: 'jump', to: l.to }); jump(l.to); } } else if (l.t < -4) { S.leave = null; G.objective(); } }
+  else if (net.realm >= 0 && !S.jump && shipLoc() && shipLoc() !== W.loc) arrive(shipLoc());
   if (S.jump) {
     const j = S.jump; j.t += dt; S.shake = Math.max(S.shake, j.t < 3 ? j.t * 0.06 : 0.07); const c = 3 - Math.floor(j.t); if (c !== j.n && c > 0 && j.t > 0.8) { j.n = c; sfx.click(); G.toast(`Jump in ${c}`); }
     if (j.t > 3 && !j.go) { j.go = true; blink(); place(); G.toast('Watch the windows!'); setTimeout(() => { if (j.to !== 'space' && !V) build(); }, 900); }

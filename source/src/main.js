@@ -12,7 +12,7 @@ import { setupInstall } from './install.js';
 import { ONLINE } from './config.js';
 import { net, connect, visit, sendCrew, sendMe, tidyCode, REALMS, joinRealm, watchRealms } from './net.js';
 import { others, addOther, removeOther, moveOther, tickOthers, emote, crewPanel, closeCrew, refreshPanel, realmPanel, refreshRealms, EMOTES } from './crew.js';
-import { setupVoyage, tick, place, goOut, goIn, askJump, jump, arrive, landed, goal, heard, heardNote, crateAct, has, world } from './voyage.js';
+import { setupVoyage, tick, place, goOut, goIn, askJump, departure, jump, arrive, landed, goal, heard, heardNote, crateAct, has, world } from './voyage.js';
 import * as audio from './audio.js';
 const { sfx } = audio;
 
@@ -293,19 +293,19 @@ const online = {
   changed: () => { refreshPanel(); refreshRealms(); $('aboard').textContent = net.realm >= 0 ? `${REALMS[net.realm]} realm, ${net.crew.size + 1} playing` : net.mine ? (net.crew.size ? `${net.crew.size + 1} aboard your ship` : '') : `Visiting ${net.shipName}'s ship`; },
   boarded: (m, moved) => {
     if (m.mine && !away) return; away = !m.mine; arrived = away ? performance.now() : -1e4;
-    const realm = m.realm >= 0; S.jump = null; S.out = false; W.powered = realm || m.world.powered; W.cells = realm ? [1, 1, 1] : [...m.world.cells]; W.flags = realm ? { ...save.flags } : { ...m.world.flags }; W.loc = m.world.loc;
+    const realm = m.realm >= 0; S.jump = S.leave = null; S.out = false; W.powered = realm || m.world.powered; W.cells = realm ? [1, 1, 1] : [...m.world.cells]; W.flags = realm ? { ...save.flags } : { ...m.world.flags }; W.loc = m.world.loc;
     for (const id in rooms) rooms[id].powerTarget = 0; showWorld(true); m.crew.forEach((p) => addOther(p, people)); lastPos = '';
-    if (moved) { S.seat = null; S.lock = 'in'; P.vel.set(0, 0, 0); P.pos.set(-0.6 + Math.random() * 1.2, 0, -5 + Math.random() * 1.5); P.yaw = P.face = 0; P.pitch = 0; const f = $('fade'); f.style.transition = 'none'; f.classList.add('on'); void f.offsetWidth; f.style.transition = ''; setTimeout(() => f.classList.remove('on'), 150); sfx.air(); S.room = ''; if (realm) goOut(true); else place(); objective(); toast(realm ? `Welcome to the ${m.name} realm!` : m.mine ? 'Welcome home.' : `Welcome aboard ${m.name}'s ship!`); }
+    if (moved) { S.seat = null; S.lock = 'in'; P.vel.set(0, 0, 0); P.pos.set(-0.6 + Math.random() * 1.2, 0, -5 + Math.random() * 1.5); P.yaw = P.face = 0; P.pitch = 0; const f = $('fade'); f.style.transition = 'none'; f.classList.add('on'); void f.offsetWidth; f.style.transition = ''; setTimeout(() => f.classList.remove('on'), 150); sfx.air(); S.room = ''; place(); objective(); toast(realm ? `Welcome aboard the ${m.name} realm's ship!` : m.mine ? 'Welcome home.' : `Welcome aboard ${m.name}'s ship!`); }
   },
-  joined: (p, again) => { addOther(p, people); lastPos = ''; if (!again && performance.now() - arrived > 4000) { sfx.pick(); toast(net.realm >= 0 ? `${p.name} joined the realm` : `${p.name} came aboard!`); } },
-  left: (id, p, quiet) => { removeOther(id); if (!quiet && p) toast(net.realm >= 0 ? `${p.name} left the realm` : `${p.name} left the ship.`); },
+  joined: (p, again) => { addOther(p, people); lastPos = ''; if (!again && performance.now() - arrived > 4000) { sfx.pick(); toast(net.realm >= 0 ? `${p.name} came aboard the realm's ship!` : `${p.name} came aboard!`); } },
+  left: (id, p, quiet) => { removeOther(id); if (S.leave?.id === id) S.leave = null; if (!quiet && p) toast(net.realm >= 0 ? `${p.name} left the realm` : `${p.name} left the ship.`); },
   moved: moveOther,
   event: (m, name) => {
     if (m.t === 'cell') { W.cells[m.i] = 1; keep(); showWorld(); sfx.pick(); toast(`${name} found a power cell (${S.cells} of 3)`); }
     else if (m.t === 'power') { W.powered = true; W.cells = [1, 1, 1]; keep(); sfx.power(); showWorld(); toast(`${name} restarted the reactor!`); }
     else if (m.t === 'world') { W.powered = m.world.powered; W.cells = [...m.world.cells]; W.flags = { ...m.world.flags }; keep(); showWorld(); if (W.loc !== m.world.loc && !S.jump) arrive(m.world.loc); else place(); }
     else if (m.t === 'flag') { const o = others.get(m.id); if (W.flags[m.k] || (net.realm >= 0 && !(S.out && o && o.flags & 4 && Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z) < 40))) return; W.flags[m.k] = 1; keep(); objective(); heard(m.k, name); }
-    else if (m.t === 'note') heardNote(m.n); else if (m.t === 'jump') jump(m.to, name); else if (m.t === 'arrive') { if (!S.jump && W.loc !== m.loc) arrive(m.loc); }
+    else if (m.t === 'note') heardNote(m.n); else if (m.t === 'leave') departure(m.to, name, m.id); else if (m.t === 'jump') jump(m.to, name); else if (m.t === 'arrive') { if (!S.jump && W.loc !== m.loc) arrive(m.loc); }
     else if (m.t === 'lock') { if (S.lock !== m.to) cycleLock(m.to); } else if (m.t === 'emote') { emote(m.id, m.k); sfx.click(); }
   },
   online: (f) => { const n = Date.now(); if (n - (alerted[f.code] || 0) < 60000) return; alerted[f.code] = n; sfx.beep(); news(); toast(`${f.name} is online! ${crewKey} to visit.`); },
