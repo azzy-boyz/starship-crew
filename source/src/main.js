@@ -24,6 +24,9 @@ import { setupFoes, hear as hearFoe, hurtFoe } from './foes.js';
 import { setupShip, tickShip } from './shipfun.js';
 import { EGGS } from './home.js';
 import { setupMap, tickMap, mapPanel, closeMap, whereIs } from './map.js';
+import { setupDecks, tickDecks, sortRooms } from './decks.js';
+import { debug as arcadeDebug } from './arcade.js';
+import { setupSeek, tickSeek, openSeek, hear as hearSeek, doorNear, debug as seekDebug } from './seek.js';
 import { setupChat, openChat, closeChat, heard as heardChat, heardFriend, askCard, dropAsk, answer, tickChat, chatOn, setChat, newShip } from './chat.js';
 import * as audio from './audio.js';
 const { sfx } = audio;
@@ -96,7 +99,7 @@ function buildDoors() {
     d.col = { x0: d.x - (alongX ? d.w / 2 : 0.12), x1: d.x + (alongX ? d.w / 2 : 0.12), z0: d.z - (alongX ? 0.12 : d.w / 2), z1: d.z + (alongX ? 0.12 : d.w / 2), y0: 0, y1: d.top, on: true };
     colliders.push(d.col);
     // name signs over the door, one per side
-    const [a, b] = d.id === 'inner' ? ['corridor', 'airlock'] : d.id === 'outer' ? ['airlock', null] : d.id.split('-');
+    const [a, b] = d.id === 'inner' ? ['corridor', 'airlock'] : d.id === 'outer' || d.id === 'secret' ? [null, null] : d.id.split('-');
     for (const [to, s] of [[b, -1], [a, 1]]) {
       const from = s < 0 ? a : b; if (!to || !from) continue;
       const m = mesh(new THREE.PlaneGeometry(1.9, 0.3), new THREE.MeshBasicMaterial({ map: signTexture(rooms[to].name, rooms[to].accent) }), 0, d.top + 0.38, s * 0.33, g); if (s < 0) m.rotation.y = Math.PI;
@@ -176,6 +179,7 @@ function powerUp(instant) {
   dyn.slots.forEach((s) => (s.visible = true)); audio.engine(0.42);
 }
 
+const seat = (at, label, eye, yaw, stand) => thing(at, () => label, () => { S.seat = { eye: new THREE.Vector3(...eye), stand: new THREE.Vector3(...stand) }; P.yaw = yaw; P.pitch = 0; P.pos.set(eye[0], eye[1] - 1.25, eye[2]); P.vel.set(0, 0, 0); toast(isTouch ? 'Move to stand up.' : 'Press W, A, S or D to stand up.'); });
 function wireUp() {
   thing(spots.reactor, () => (seed() ? seed()[1] : W.powered ? 'Check the reactor' : S.cells < 3 ? `Reactor needs power cells (${S.cells} of 3)` : 'Insert power cells'), () => {
     const plant = seed(); if (plant) { setFlag(plant[0]); sfx.power(); S.shake = 0.4; return toast(plant[2]); }
@@ -184,7 +188,6 @@ function wireUp() {
     W.powered = true; W.cells = [1, 1, 1]; keep(); sendCrew({ t: 'power' }); sfx.power(); showWorld(); toast('Reactor online!');
   });
   thing(spots.nav, () => (W.powered ? 'Open the star map' : 'Star map (no power)'), () => { if (!W.powered) return toast('The star map is dark. It needs power.'); starMap(); }, { r: 2.9 });
-  const seat = (at, label, eye, yaw, stand) => thing(at, () => label, () => { S.seat = { eye: new THREE.Vector3(...eye), stand: new THREE.Vector3(...stand) }; P.yaw = yaw; P.pitch = 0; P.pos.set(eye[0], eye[1] - 1.25, eye[2]); P.vel.set(0, 0, 0); toast(isTouch ? 'Move to stand up.' : 'Press W, A, S or D to stand up.'); });
   seat(spots.captain, "Sit in the captain's chair", [0, 1.55, -21.9], 0, [0, 0.22, -23.0]);
   seat([-3.2, 0.7, -28.9], 'Sit at the pilot station', [-3.2, 1.35, -28.9], 0, [-3.2, 0, -28.0]);
   seat([3.2, 0.7, -28.9], 'Sit at the science station', [3.2, 1.35, -28.9], 0, [3.2, 0, -28.0]);
@@ -255,8 +258,8 @@ const look = (dx, dy, k) => { P.yaw -= dx * k * save.sens; P.pitch = Math.max(-1
 const view = () => { S.third = !S.third; sfx.click(); };
 let fire = false, sprintOn = false, sprintK = 0;
 const firing = () => fire || keys.KeyF;
-const limp = () => { if (!S.out) return toast('Flopping is for outside. The floor here is hard.'); if (P.flop) G.unflop(); else { const r = Math.min(P.speed, 9); flop(P.vel.x * 0.35, P.ground ? 2.2 + r * 0.3 : 1, P.vel.z * 0.35, true); } }, grabIt = () => { if (S.out && !S.seat && !P.fly && !P.flop) G.stuff().grab(); };
-function setBoard(on, say) { if (on && (!S.out || S.seat || P.fly || P.flop)) { if (say) toast(S.out ? 'Not right now.' : 'The hoverboard is for outside.'); return; } if (P.board === on) return; P.board = on; $('bboard').classList.toggle('sel', on); if (S.mode === 'play') sfx.board(); if (on) dance(false); }
+const limp = () => { if (!S.out) return duck(); if (P.flop) G.unflop(); else { const r = Math.min(P.speed, 9); flop(P.vel.x * 0.35, P.ground ? 2.2 + r * 0.3 : 1, P.vel.z * 0.35, true); } }, grabIt = () => { if (S.out && !S.seat && !P.fly && !P.flop) G.stuff().grab(); };
+function setBoard(on, say) { if (on && ((!S.out && S.room !== 'hangar') || S.seat || P.fly || P.flop)) { if (say) toast(S.out ? 'Not right now.' : 'The hoverboard is for outside, and for the Hangar.'); return; } P.duck = false; if (P.board === on) return; P.board = on; $('bboard').classList.toggle('sel', on); if (S.mode === 'play') sfx.board(); if (on) dance(false); }
 function dance(on) { if (on && (S.seat || P.board || P.fly || P.flop)) return; if (!!S.dance === on) return; if (on) { S.wasThird = S.third; S.third = true; } else S.third = !!S.wasThird; S.dance = on; }
 let near = null; const use = () => { if (near && S.mode === 'play') near.act(); };
 const V = $('view'); let drag = null;
@@ -281,7 +284,7 @@ V.addEventListener('pointerup', lift); V.addEventListener('pointercancel', lift)
 let jumpTap = false;
 let jumpHeld = false; $('bjump').onpointerdown = (e) => { e.preventDefault(); jumpTap = jumpHeld = true; }; $('bjump').onpointerup = $('bjump').onpointercancel = $('bjump').onpointerleave = () => { jumpHeld = false; };
 $('bzap').onpointerdown = (e) => { e.preventDefault(); fire = true; }; $('bzap').onpointerup = $('bzap').onpointercancel = $('bzap').onpointerleave = () => { fire = false; };
-$('brun').onpointerdown = (e) => { e.preventDefault(); sprintOn = !sprintOn; $('brun').classList.toggle('sel', sprintOn); sfx.click(); }; $('bboard').onclick = () => setBoard(!P.board, true); $('buse').onclick = use; $('bview').onclick = view; $('bbonk').onpointerdown = (e) => { e.preventDefault(); bonk(); }; $('bgrab').onpointerdown = (e) => { e.preventDefault(); grabIt(); }; $('bflop').onpointerdown = (e) => { e.preventDefault(); limp(); }; $('silly').onclick = () => { play(); mischief.panel(); }; $('nobonk').checked = !save.nobonk; $('nobonk').onchange = (e) => { save.nobonk = !e.target.checked; store(); }; $('bcrew').onclick = () => openCrew(); $('bmap').onclick = () => openMap(); $('bchat').onclick = () => openChat(); $('bpause').onclick = pause;
+$('brun').onpointerdown = (e) => { e.preventDefault(); sprintOn = !sprintOn; $('brun').classList.toggle('sel', sprintOn); sfx.click(); }; $('bboard').onclick = () => setBoard(!P.board, true); $('buse').onclick = use; $('bview').onclick = view; $('bbonk').onpointerdown = (e) => { e.preventDefault(); bonk(); }; $('bgrab').onpointerdown = (e) => { e.preventDefault(); grabIt(); }; $('bflop').onpointerdown = (e) => { e.preventDefault(); limp(); }; $('pseek').onclick = () => { play(); openSeek(); }; $('silly').onclick = () => { play(); mischief.panel(); }; $('nobonk').checked = !save.nobonk; $('nobonk').onchange = (e) => { save.nobonk = !e.target.checked; store(); }; $('bcrew').onclick = () => openCrew(); $('bmap').onclick = () => openMap(); $('bchat').onclick = () => openChat(); $('bpause').onclick = pause;
 $('start').onclick = () => { if (ONLINE) { save.name = $('name').value.trim().slice(0, 14); store(); connect(online); } play(); if (!W.powered && !W.quiet && !$('start').dataset.join) toast('You wake up. It is dark, and the ship is silent.'); }; $('realms').onclick = () => { $('start').onclick(); openRealms(); }; $('resume').onclick = play; $('home').onclick = () => { $('start').onclick(); goHome(); }; $('phome').onclick = goHome; $('close').onclick = closePanel;
 $('restart').onclick = () => {
   if (!net.mine) { toast('You can only restart your own ship.'); return play(); }
@@ -312,13 +315,13 @@ function goHome() {
   if (S.out) goIn(true); sendCrew({ t: 'jump', to: 'home' }); arrive('home'); goOut(); sfx.arrive(); toast('Welcome to Wobbleton! Your ship is right behind you.');
 }
 const homeButton = () => { const b = el('button', 'Go to Wobbleton', 'main wide'); b.onclick = goHome; return b; };
-function openMap() { if (S.mode !== 'play') return; panel(S.out ? 'Map' : 'Map of the ship', (b) => { if (W.loc !== 'home' || !S.out) b.append(homeButton()); mapPanel(b, (box) => { if (ONLINE) peopleList(box, { where: whereIs, close: closePanel }); }); }); $('panel').className = 'map'; }
+function openMap() { if (S.mode !== 'play') return; panel(S.out ? 'Map' : 'Map of the ship', (b) => { if (W.loc !== 'home' || !S.out) b.append(homeButton()); if (!S.out) { const k = el('button', 'Play hide and seek', 'wide'); k.onclick = () => { closePanel(); openSeek(); }; b.append(k); } mapPanel(b, (box) => { if (ONLINE) peopleList(box, { where: whereIs, close: closePanel }); }); }); $('panel').className = 'map'; }
 let shoutT = 0;
 function shout(k) { if (!net.crew.size) return; const n = performance.now(); if (n - shoutT < 700) return; shoutT = n; sendCrew({ t: 'emote', k }); if (k === 0) avatar.wave(); sfx.click(); toast(`You: ${EMOTES[k]}`); }
 let shareT = 0, locT = 0, lastPos = '', lastSent = 0;
 function share(dt) {
   if (!net.crew.size || (shareT += dt) < 0.1) return; shareT = 0; const r2 = (v) => Math.round(v * 100) / 100, seat = S.seat;
-  const m = [r2(P.pos.x), r2(seat ? seat.eye.y - 1.25 : P.pos.y), r2(P.pos.z), r2(seat ? P.yaw : P.face), r2(P.pitch), (P.ground ? 0 : 1) + (seat ? 2 : 0) + (S.out ? 4 : 0) + (P.board ? 8 : 0) + (isArmed() ? 16 : 0) + (S.dance ? 32 : 0) + (P.jet > 0 ? 64 : 0) + (up('bit') ? 128 : 0) + (P.flop ? 256 : 0) + (P.bonk > 0 ? 512 : 0)], k = m.join(), n = performance.now();
+  const m = [r2(P.pos.x), r2(seat ? seat.eye.y - 1.25 : P.pos.y), r2(P.pos.z), r2(seat ? P.yaw : P.face), r2(P.pitch), (P.ground ? 0 : 1) + (seat ? 2 : 0) + (S.out ? 4 : 0) + (P.board ? 8 : 0) + (isArmed() ? 16 : 0) + (S.dance ? 32 : 0) + (P.jet > 0 ? 64 : 0) + (up('bit') ? 128 : 0) + (P.flop ? 256 : 0) + (P.bonk > 0 ? 512 : 0) + (P.duck ? 1024 : 0) + (P.boxed ? 2048 : 0)], k = m.join(), n = performance.now();
   if (k !== lastPos || n - lastSent > 2000) { lastPos = k; lastSent = n; sendCrew(m); }
 }
 const news = () => { if (S.mode !== 'panel') $('news').hidden = false; }, alerted = {};
@@ -358,7 +361,7 @@ const online = {
 };
 const actV = new THREE.Vector3();
 function hearAct({ a, id }, name) {
-  const o = others.get(id), out = !!(o?.flags & 4); if (a[0] === 6 && a[1] < 100) { if (!S.out && !out) G.shipAct(a[1], a[2]); return; } if (!o || out !== !!S.out) return;
+  const o = others.get(id), out = !!(o?.flags & 4); if (a[0] === 6 && a[1] < 100) { if (!S.out && !out) { if (a[1] >= 20) G.shipActs[a[1]]?.(a[2]); else G.shipAct(a[1], a[2]); } return; } if (a[0] === 10) { if (a.length > 2) hearSeek(a, id, name); return; } if (!o || out !== !!S.out) return;
   if (a[0] === 1 && a.length > 6) shot(a[1], a[2], a[3], actV.set(a[4], a[5], a[6]), (a[7] | 0) & 3, false, Math.max(0, (a[7] | 0) >> 2) % GUNS.length); else if (a[0] === 9) { if (S.out) hearBonk(a, name); } else if (a[0] === 7 || a[0] === 8) { if (S.out) G.stuff().hear(a, id); } else if (a[0] === 5 && a.length > 6) (S.out ? world().x.ball : G.shipBall).hear(a); else if (S.out && a[0] === 6) world().x.hear(a); else if (S.out && a[0] < 5) hearFoe(world(), a, id, name);
 }
 function setupOnline() {
@@ -368,8 +371,10 @@ function setupOnline() {
 
 // ---------- movement
 const RAD = 0.3;
-const solids = () => (S.out ? world().solids : colliders);
-const hits = (x, y, z) => { for (const c of solids()) if (c.on && x + RAD > c.x0 && x - RAD < c.x1 && z + RAD > c.z0 && z - RAD < c.z1 && y + 1.7 > c.y0 && y + 0.4 < c.y1) return true; return false; };
+const solids = (q = P.pos) => (S.out ? world().at(q.x, q.z) : colliders);
+const hits = (x, y, z, tall = P.duck ? 1.0 : 1.7) => { for (const c of solids()) if (c.on && x + RAD > c.x0 && x - RAD < c.x1 && z + RAD > c.z0 && z - RAD < c.z1 && y + tall > c.y0 && y + 0.4 < c.y1) return true; return false; };
+// Ducking, on the ship: you are lower, slower and much harder to spot.
+function duck(on = !P.duck) { if (on && (S.out || S.seat || P.board)) return; if (!on && P.duck && hits(P.pos.x, P.pos.y, P.pos.z, 1.7)) return toast('There is no room to stand up here.'); P.duck = on; if (on) { dance(false); sprintOn = false; } }
 function floorAt(x, y, z) { let f = S.out ? world().height(x, z) : 0; for (const c of solids()) if (c.on && c.y1 <= y + 0.41 && c.y1 > f && x + 0.2 > c.x0 && x - 0.2 < c.x1 && z + 0.2 > c.z0 && z - 0.2 < c.z1) f = c.y1; return f; }
 let stepD = 0, bob = 0;
 let jumped = false, twice = false, climb = 0, floor0 = 0;
@@ -389,8 +394,8 @@ function move(dt) {
   if (P.flop) { const s = Math.sin(P.yaw), c = Math.cos(P.yaw), w = !!(keys.Space || jumpTap); jumpTap = false; tickFlop(dt, mx * c + mz * s, mz * c - mx * s, w && !jumped, solids(), floorAt); jumped = w || (jumped && P.flop); return; }
   if (S.seat) { if (l > 0.4) { P.pos.copy(S.seat.stand); S.seat = null; } P.speed = 0; return; }
   if (sprintOn && l < 0.05 && P.ground && P.speed < 0.3) { sprintOn = false; $('brun').classList.remove('sel'); }
-  const run = (keys.ShiftLeft || keys.ShiftRight || sprintOn) && l > 0.3, wet = S.out && P.pos.y < world().WATER - 0.25, ride = P.board, s = Math.sin(P.yaw), c = Math.cos(P.yaw); P.boost = Math.max(0, P.boost - dt); if (!S.out && P.board) setBoard(false);
-  const sp = (ride ? (up('turbo') ? 16.5 : 13) * P.boardK.speed * (run ? 1.12 : 1) : run ? (S.out ? 8.8 : 6.8) : S.out ? 4.7 : 3.7) * (wet && !ride ? 0.62 : 1) * (P.boost > 0 ? 1.3 : 1); sprintK += ((run && P.speed > 5 ? 1 : 0) - sprintK) * Math.min(1, dt * 7);
+  const run = (keys.ShiftLeft || keys.ShiftRight || sprintOn) && l > 0.3, wet = S.out && P.pos.y < world().WATER - 0.25, ride = P.board, s = Math.sin(P.yaw), c = Math.cos(P.yaw); P.boost = Math.max(0, P.boost - dt); if (!S.out && P.board && S.room !== 'hangar') setBoard(false);
+  const sp = (ride ? (up('turbo') ? 16.5 : 13) * P.boardK.speed * (run ? 1.12 : 1) : P.duck ? 2.1 : run ? (S.out ? 8.8 : 6.8) : S.out ? 4.7 : 3.7) * (wet && !ride ? 0.62 : 1) * (P.boost > 0 ? 1.3 : 1); sprintK += ((run && P.speed > 5 ? 1 : 0) - sprintK) * Math.min(1, dt * 7);
   const tx = (mx * c + mz * s) * sp, tz = (mz * c - mx * s) * sp, k = P.stun > 0 || P.bonk > 0 ? 0 : 1 - Math.exp(-dt * (P.ground ? (ride ? 3.2 * (P.boardK.slide || 1) : S.out && world().slip?.(P.pos.x, P.pos.y, P.pos.z) ? 1.5 : 13) : ride ? 2 : 4));
   P.vel.x += (tx - P.vel.x) * k; P.vel.z += (tz - P.vel.z) * k;
   let slip = false; if (S.out && P.ground && !world().ramp?.(P.pos.x, P.pos.z)) {          // too steep to stand on: slide back down
@@ -398,14 +403,14 @@ function move(dt) {
     if (g > 0.95 && P.pos.y < V.height(x, z) + 0.15) { slip = true; P.vel.x = -gx / g * 4; P.vel.z = -gz / g * 4; }
   }
   const want = !!(keys.Space || jumpTap), press = want && !jumped, hold = keys.Space || jumpHeld; jumped = want; jumpTap = false; P.jet = Math.max(0, (P.jet || 0) - dt); if (P.ground) twice = false;
-  if (want && P.ground && !slip) { P.vel.y = ride ? 5.4 * P.boardK.jump : 4.6; if (ride && climb > 2) P.vel.y += climb * 0.8; climb = 0; P.ground = false; dance(false); } else if (press && !P.ground && up('jets') && !twice) { twice = true; P.vel.y = 5.6; P.jet = 0.35; sfx.jet(); burst(P.pos.x, P.pos.y + 0.7, P.pos.z, '#8fe3ff', 14, { speed: 1.5, up: -3, t: 0.4 }); }
+  if (want && P.duck) { if (press) duck(false); } else if (want && P.ground && !slip) { P.vel.y = ride ? 5.4 * P.boardK.jump : 4.6; if (ride && climb > 2) P.vel.y += climb * 0.8; climb = 0; P.ground = false; dance(false); } else if (press && !P.ground && up('jets') && !twice) { twice = true; P.vel.y = 5.6; P.jet = 0.35; sfx.jet(); burst(P.pos.x, P.pos.y + 0.7, P.pos.z, '#8fe3ff', 14, { speed: 1.5, up: -3, t: 0.4 }); }
   if (hold && !P.ground && up('jets') && twice && P.vel.y < -2.4) { P.vel.y = -2.4; P.jet = 0.1; }
   const stuck = hits(P.pos.x, P.pos.y, P.pos.z);   // should not happen, but never trap the player
   const free = (x, z) => stuck && (S.out || Object.values(rooms).some((r) => x > r.x0 + 0.55 && x < r.x1 - 0.55 && z > r.z0 + 0.55 && z < r.z1 - 0.55));
   const steep = (x, z) => { if (!S.out) return false; const V = world(), h = V.height(x, z), d = Math.hypot(x - P.pos.x, z - P.pos.z); return !V.inBounds(x, z) || (P.ground && P.pos.y < V.height(P.pos.x, P.pos.z) + 0.3 ? h - V.height(P.pos.x, P.pos.z) > d * 0.8 : h > P.pos.y + 0.35); };
   const nx = P.pos.x + P.vel.x * dt; if (!steep(nx, P.pos.z) && (free(nx, P.pos.z) || !hits(nx, P.pos.y, P.pos.z))) P.pos.x = nx; else P.vel.x = 0;
   const nz = P.pos.z + P.vel.z * dt; if (!steep(P.pos.x, nz) && (free(P.pos.x, nz) || !hits(P.pos.x, P.pos.y, nz))) P.pos.z = nz; else P.vel.z = 0;
-  P.vel.y -= 11.5 * (S.lowG > 0 ? (S.out ? 0.35 : 0.2) : 1) * dt; const f = (P.floor = floorAt(P.pos.x, P.pos.y, P.pos.z)); if (P.vel.y > 0 && hits(P.pos.x, P.pos.y + P.vel.y * dt, P.pos.z)) P.vel.y = 0; P.pos.y += P.vel.y * dt;
+  P.vel.y -= 11.5 * (S.lowG > 0 ? (S.out ? 0.35 : 0.2) : S.float && !S.out ? 0.36 : 1) * dt; const f = (P.floor = floorAt(P.pos.x, P.pos.y, P.pos.z)); if (P.vel.y > 0 && hits(P.pos.x, P.pos.y + P.vel.y * dt, P.pos.z)) P.vel.y = 0; P.pos.y += P.vel.y * dt;
   const rate = P.ground ? (f - floor0) / Math.max(dt, 0.004) : 0; floor0 = f; if (ride && P.ground && climb > 3 && rate < climb - 1.5) { P.vel.y = Math.min(13, climb * 1.3); P.ground = false; P.pos.y = Math.max(P.pos.y, floor0) + P.vel.y * dt; sfx.jet(); climb = 0; }     // off the top of a ramp or a hill
   if (S.out && P.vel.y < -21 && P.pos.y <= f) { flop(0, 5, 0); return; }
   P.drop = P.vel.y; if ((P.pos.y <= f && P.vel.y <= 0.01) || (P.pos.y < f - 0.2) || (P.ground && P.pos.y - f < 0.3 && P.vel.y <= 0)) { if (!P.ground && P.vel.y < -2) { sfx.land(); dip = Math.min(0.32, -P.vel.y * 0.022); if (S.out && P.vel.y < -4) burst(P.pos.x, f + 0.1, P.pos.z, '#ffffff', 9, { glow: false, speed: 2.5, up: 0.8, size: 0.26, t: 0.4 }); } P.pos.y += (f - P.pos.y) * (f > P.pos.y ? Math.min(1, dt * 22) : 1); if (Math.abs(P.pos.y - f) < 0.01) P.pos.y = f; P.vel.y = 0; P.ground = true; climb = P.speed > 4 && Math.abs(rate) < 25 ? climb + (rate - climb) * Math.min(1, dt * 22) : 0; } else P.ground = false; tricks(dt, ride);
@@ -421,7 +426,7 @@ function rayHit(o, d, max) { let best = max; for (const c of solids()) { if (!c.
 const eye = new THREE.Vector3(), dir = new THREE.Vector3(), tmp = new THREE.Vector3(); let eyeY = 1.6, camD = 0, dip = 0, fovK = 0;
 function camera(dt) {
   dip *= Math.exp(-dt * 9); fovK += ((S.zoom ? S.zoom - 72 : sprintK * 7 + (P.board ? Math.min(12, P.speed * 0.75) : 0) + (P.fly ? 12 : 0) + (P.boost > 0 ? 5 : 0)) - fovK) * Math.min(1, dt * 6); const fov = (cam.aspect < 0.8 ? 84 : 72) + fovK; if (Math.abs(fov - cam.fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
-  if (S.seat) eye.copy(S.seat.eye); else { const y = P.pos.y + 1.6; eyeY += (y - eyeY) * Math.min(1, dt * 18); if (Math.abs(y - eyeY) > 0.6) eyeY = y; eye.set(P.pos.x, eyeY + (S.third ? 0 : Math.sin(bob) * (P.board ? 0 : 0.022 + sprintK * 0.03) * Math.min(1, P.speed / 3) - dip + (P.board ? 0.3 + Math.sin(T * 3) * 0.03 : 0)), P.pos.z); }
+  if (S.seat) eye.copy(S.seat.eye); else { const y = P.pos.y + (P.duck ? 0.82 : 1.6); eyeY += (y - eyeY) * Math.min(1, dt * 18); if (Math.abs(y - eyeY) > 1) eyeY = y; eye.set(P.pos.x, eyeY + (S.third ? 0 : Math.sin(bob) * (P.board ? 0 : 0.022 + sprintK * 0.03) * Math.min(1, P.speed / 3) - dip + (P.board ? 0.3 + Math.sin(T * 3) * 0.03 : 0)), P.pos.z); }
   { const side = P.speed > 0.5 ? (P.vel.x * Math.cos(P.yaw) - P.vel.z * Math.sin(P.yaw)) : 0; roll += (-side * (P.board ? 0.011 : 0.003) - roll) * Math.min(1, dt * 7); } cam.rotation.set(P.pitch, P.yaw, S.third ? 0 : roll); cam.getWorldDirection(dir); cam.position.copy(eye);
   const third = !!(S.third || S.locker || P.flop || P.fly?.show || (P.bonk > 0 && S.third)); avatar.group.visible = third;
   if (third) { tmp.copy(dir).negate(); if (S.locker) { tmp.y = 0.05; tmp.normalize(); } const d = Math.max(0.35, rayHit(eye, tmp, P.board || P.fly || P.flop ? 4.6 : S.locker ? 3.4 : 3.1) - 0.2); camD = d < camD ? d : camD + (d - camD) * Math.min(1, dt * 6); cam.position.addScaledVector(tmp, camD); if (S.locker) { cam.rotation.x = -0.05; frameShop(); } else if (cam.view?.enabled) cam.clearViewOffset(); const r = S.out ? null : roomAt(); if (S.out) cam.position.y = Math.max(cam.position.y, world().height(cam.position.x, cam.position.z) + 0.35); if (r) cam.position.y = Math.min(Math.max(cam.position.y, 0.2), r.h - 0.35); if (camD < 0.6) avatar.group.visible = false; } else camD = 0;
@@ -445,22 +450,22 @@ const NIGHT = { sky: '#8fb4e8', floor: '#6a4a98', i: 2.3, sun: '#c2ccff', si: 1.
 function step(dt) {
   T += dt; if (S.mode === 'menu' && !S.onMenu) { S.onMenu = true; place(true); } else if (S.mode === 'play' && S.onMenu !== false) { S.onMenu = false; place(); } const u = space.userData; u.home.userData.body.rotation.y = T * 0.006; u.giant.userData.body.rotation.y = T * 0.01; u.moon.userData.body.rotation.y = T * 0.008; u.rocks.position.z = Math.sin(T * 0.02) * 20;
   if (S.mode === 'menu' || S.back === 'menu') {
-    const a = 2.3 + Math.sin(T * 0.06) * 0.45, wide = cam.aspect > 1; cam.position.set(Math.sin(a) * 78, 21 + Math.sin(T * 0.1) * 3, Math.cos(a) * 78); cam.lookAt(0, 0, 0); if (wide) cam.rotateY(0.24); else cam.rotateX(-0.12); if (!wide) cam.position.multiplyScalar(1.5);
+    const a = 2.3 + Math.sin(T * 0.06) * 0.45, wide = cam.aspect > 1; cam.position.set(Math.sin(a) * 100, 27 + Math.sin(T * 0.1) * 3, Math.cos(a) * 100); cam.lookAt(0, 0, 0); if (wide) cam.rotateY(0.24); else cam.rotateX(-0.12); if (!wide) cam.position.multiplyScalar(1.5);
     hull.userData.beacon.visible = T % 1.6 < 0.8;
   } else {
     if (S.mode === 'play' && !S.down) { const k = P.speed > 9 && dt > 0.02 ? 2 : 1; for (let i = 0; i < k; i++) move(dt / k); }
     camera(dt); if (S.mode === 'play') findNear();
     tickOthers(dt, S.out, S.out ? world().height : null); share(dt); if ((locT += dt) > 1) { locT = 0; tellLoc(); } tick(dt, T, eye, dir, renderer.getPixelRatio()); tickAction(dt, T, eye);
-    avatar.update(dt, S.mode === 'play' ? P.speed : 0, { air: !P.ground, look: S.locker ? 0 : P.pitch, sit: !!S.seat, board: P.board || (S.locker && trying.tab === 'board'), flop: !!P.flop, bonk: P.bonk > 0, aim: isArmed() || (S.locker && trying.tab === 'gun') || !!(S.out && G.stuff()?.held), dance: S.dance, jet: P.jet > 0, bit: up('bit') }); if (S.third && isArmed()) P.face = P.yaw; $('bzap').hidden = !canZap(); $('bboard').hidden = $('hb').hidden = $('bbonk').hidden = $('bgrab').hidden = $('bflop').hidden = $('hf').hidden = !S.out; if (S.out) $('bgrab').textContent = G.stuff()?.held ? 'Throw' : 'Grab'; $('hz').hidden = !canZap();
+    avatar.update(dt, S.mode === 'play' ? P.speed : 0, { air: !P.ground, look: S.locker ? 0 : P.pitch, sit: !!S.seat, board: P.board || (S.locker && trying.tab === 'board'), flop: !!P.flop, duck: P.duck, box: P.boxed, bonk: P.bonk > 0, aim: isArmed() || (S.locker && trying.tab === 'gun') || !!(S.out && G.stuff()?.held), dance: S.dance, jet: P.jet > 0, bit: up('bit') }); if (S.third && isArmed()) P.face = P.yaw; $('bzap').hidden = !canZap(); $('bboard').hidden = $('hb').hidden = !S.out && S.room !== 'hangar'; $('bbonk').hidden = $('bgrab').hidden = $('hf').hidden = !S.out; $('hd').hidden = S.out; $('bflop').hidden = false; $('bflop').textContent = S.out ? 'Flop' : P.duck ? 'Stand' : 'Duck'; if (S.out) P.duck = false; if (S.out) $('bgrab').textContent = G.stuff()?.held ? 'Throw' : 'Grab'; $('hz').hidden = !canZap();
     let bridgeOn = 0;
     for (const id in rooms) { const r = rooms[id]; if (r.powerTarget) { r.delay -= dt; if (r.delay <= 0) r.power = Math.min(1, r.power + dt * 0.9); } let k = r.power; if (k > 0 && k < 1) k *= 0.55 + 0.45 * Math.sin(k * 40); r.mat.color.copy(DIM).lerp(WHITE, k); r.glowMat.color.setScalar(0.07 + 0.93 * k); if (id === 'bridge') bridgeOn = k; if (!S.out && r === roomAt()) { hemi.intensity = 0.6 + 1.2 * k; sunL.intensity = 0.35 + 1.1 * k; } }
-    tickShip(dt, T);
+    tickShip(dt, T); tickDecks(dt, T); tickSeek(dt, T);
     if (S.out) { const q = world().light || NIGHT; hemi.intensity = q.i; sunL.intensity = q.si; hemi.color.set(q.sky); hemi.groundColor.set(q.floor); sunL.color.set(q.sun); sunL.position.set(...q.at); } else { hemi.color.set('#dfe6ff'); hemi.groundColor.set('#6a5a80'); sunL.color.set('#fff0dc'); sunL.position.copy(SUN).multiplyScalar(100); }
     if (!S.out) scrT += dt; if (scrT > 0.12) { scrT = 0; tickScreens(T, W.powered ? Math.max(rooms.engine.power, 0) : 0); }
     for (const d of doors) {
       let want = false;
       const inner = d.id === 'inner', outer = d.id === 'outer', nearD = (!S.out && Math.hypot(P.pos.x - d.x, P.pos.z - d.z) < 2.3) || [...others.values()].some((o) => !(o.flags & 4) && Math.hypot(o.pos.x - d.x, o.pos.z - d.z) < 2.3);
-      if ((inner || outer) && landed()) want = nearD; else if (outer) want = S.lock === 'out'; else if (inner) want = S.lock === 'in' && W.powered && nearD; else want = nearD || Math.hypot(dyn.bot.position.x - d.x, dyn.bot.position.z - d.z) < 0.5;
+      if ((inner || outer) && landed()) want = nearD; else if (outer) want = S.lock === 'out'; else if (inner) want = S.lock === 'in' && W.powered && nearD; else if (d.id === 'secret') want = d.told > 0; else want = nearD || doorNear(d) || Math.hypot(dyn.bot.position.x - d.x, dyn.bot.position.z - d.z) < 0.5;
       if (want !== d.was) { if (d.was !== undefined) sfx.door(); d.was = want; }
       d.open += Math.sign((want ? 1 : 0) - d.open) * Math.min(Math.abs((want ? 1 : 0) - d.open), dt * 3.4); const e = d.open * d.open * (3 - 2 * d.open);
       for (const l of d.leaves) l.position.x = l.userData.s * (d.w / 4 + e * (d.w / 2 - 0.05)); const c = d.col, inWay = P.pos.x + 0.35 > c.x0 && P.pos.x - 0.35 < c.x1 && P.pos.z + 0.35 > c.z0 && P.pos.z - 0.35 < c.z1; d.col.on = d.open < 0.6 && !inWay;
@@ -496,11 +501,11 @@ async function boot() {
   await bar(0.15, 'Shaping planets'); space = makeSpace(isTouch); scene.add(space); hull = makeHull(); scene.add(hull);
   layout(); const list = Object.values(rooms); list.forEach((r) => r.shell()); furnish();
   for (const [i, r] of list.entries()) { await bar(0.3 + (0.65 * i) / list.length, `Lighting the ${r.name}`); inside.add(r.bake()); }
-  buildDoors(); buildProps(); avatar = makeAvatar(0); G = { $, S, P, W, scene, space, stars, hull, inside, people, sky: scene.background, isTouch, thing, toast, log, setFlag, keep, objective, unlock: () => { save.gold = true; store(); }, finale, mapped: () => save.mapped, cam, eye, dir, keys, save, store, panel, closePanel, el, avatar, colliders, rooms, spots, solids, setBoard, dance, firing, goOut, world, roomAt, stick, hud, play, openCrew, sprint: () => sprintK, bob: () => bob, suit: () => SUITS[save.suit].c, targets: getTargets, stuff: () => world()?.stuff, loot: Action.loot, hurtFoe, sendProfile, wardrobe, addDust: Action.addDust, heal: Action.heal, tell: (a) => sendCrew({ t: 'act', a }), wantJump: () => !!(keys.Space || jumpHeld) }; mischief.setupMischief(G); setupVoyage(G); setupAction(G); avatar.zap.userData.level(up('zap')); setupFoes(G, Action); setupFlop(G); setupShop(G); setupShip(G); setupMap(G); setupChat(G);
+  buildDoors(); buildProps(); avatar = makeAvatar(0); G = { $, S, P, W, scene, space, stars, hull, inside, people, sky: scene.background, isTouch, thing, toast, log, setFlag, keep, objective, unlock: () => { save.gold = true; store(); }, finale, mapped: () => save.mapped, cam, eye, dir, keys, save, store, panel, closePanel, el, avatar, colliders, rooms, spots, solids, setBoard, dance, firing, goOut, world, roomAt, stick, hud, doors, seat, hits: (...a) => hits(...a), play, openCrew, sprint: () => sprintK, bob: () => bob, suit: () => SUITS[save.suit].c, targets: getTargets, stuff: () => world()?.stuff, loot: Action.loot, hurtFoe, sendProfile, wardrobe, addDust: Action.addDust, heal: Action.heal, tell: (a) => sendCrew({ t: 'act', a }), wantJump: () => !!(keys.Space || jumpHeld) }; mischief.setupMischief(G); setupVoyage(G); setupAction(G); avatar.zap.userData.level(up('zap')); setupFoes(G, Action); setupFlop(G); setupShop(G); setupShip(G); const loose = inside.children.length; setupDecks(G); setupSeek(G); sortRooms(loose); setupMap(G); setupChat(G);
   inside.traverse((o) => { if (o.material && 'fog' in o.material) o.material.fog = false; }); people.add(avatar.group); wireUp(); if (W.powered) powerUp(true); showWorld(true); setupOnline(); setupGraphics();
   S.mode = 'menu'; $('load').hidden = true; $('menu').hidden = false; $('start').textContent = $('start').dataset.join ? 'Join the ship' : W.powered ? 'Continue' : 'Wake up'; $('home').hidden = !!$('start').dataset.join; $('start').focus();
   setupInstall({ button: $('getapp'), howTo, toast, canReload: () => S.mode === 'menu' || S.mode === 'load' });
   $("vig").hidden = false; document.body.classList.toggle('touch', isTouch);
-  if (TEST) window.game = { bonk, limp, grabIt, mischief, wardrobe, openMap, openChat, cam, has, setFlag, askJump, goOut, goIn, world, joinRealm, openRealms, scene, net, others, W, openCrew, shout, S, P, step, render, play, use, things, rooms, colliders, doors, keys, renderer, G, Action, setBoard, dance, sprintTap: () => { sprintOn = !sprintOn; }, powerUp, save, hits, near: () => near, stick, setupGraphics }; else requestAnimationFrame((t) => { last = t; loop(t); });
+  if (TEST) window.game = { duck, openSeek, seek: seekDebug, arcade: arcadeDebug, bonk, limp, grabIt, mischief, wardrobe, openMap, openChat, cam, has, setFlag, askJump, goOut, goIn, world, joinRealm, openRealms, scene, net, others, W, openCrew, shout, S, P, step, render, play, use, things, rooms, colliders, doors, keys, renderer, G, Action, setBoard, dance, sprintTap: () => { sprintOn = !sprintOn; }, powerUp, save, hits, near: () => near, stick, setupGraphics }; else requestAnimationFrame((t) => { last = t; loop(t); });
 }
 boot();

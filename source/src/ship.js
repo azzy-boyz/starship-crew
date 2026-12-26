@@ -1,6 +1,7 @@
 // The ship itself: rooms, furniture and doors. Forward is -Z.
 import * as THREE from 'three';
 import { Room, colliders, rand } from './kit.js';
+import { layoutDecks, furnishDecks } from './decks.js';
 
 const WARM = '#ffe2b8', COOL = '#cfe4ff';
 export const rooms = {};
@@ -47,6 +48,7 @@ export function layout() {
   door('x', -2, 5, 'lab', 'corridor');
   door('x', 2, 5, 'corridor', 'cargo');
   door('z', 0, 14, 'corridor', 'engine', { w: 2.4 });
+  layoutDecks(add, door);
 
   const win = (r, side, at, w, bottom, top, bars) => rooms[r].openings.push({ side, at, w, bottom, top, bars });
   win('bridge', 'n', 0, 14.4, 1.0, 4.7, 5);
@@ -55,6 +57,7 @@ export function layout() {
   win('quarters', 'w', -10, 3, 1.3, 2.6, 1);
   win('galley', 'e', -10, 4, 1.1, 2.7, 2);
   win('lab', 'w', 6.5, 3, 1.2, 2.9, 1);
+  layoutDecks.windows(win);
 }
 
 const crate = (r, x, y, z, s, c, ry = 0) => {
@@ -105,7 +108,7 @@ export function furnish() {
   spots.pilot = [-3.2, 1.0, -30.2];
 
   // ---- Corridor
-  for (const z of [-15.4, -6.6, 0.8, 8.4, 12.6]) {
+  for (const z of [-15.35, -6.6, 0.8, 8.4, 13.5]) {
     for (const s of [-1, 1]) {
       C.box(s * 1.68, 0, z, 0.28, 3.4, 0.4, '#5a6488', {});
       C.box(s * 1.53, 0.3, z, 0.04, 2.3, 0.1, '#ff9d3c', { glow: 1.5 });
@@ -116,7 +119,7 @@ export function furnish() {
     C.box(s * 1.55, 3.05, (a + b) / 2, 0.16, 0.16, b - a, s > 0 ? '#e2574c' : '#4d8fe8', { thin: true });
   }
   C.box(0, 0.002, -2, 0.5, 0.012, 31.6, '#ffb75e', { thin: true });
-  plant(C, -1.45, 0, 11.6, 1.1); plant(C, 1.45, 0, -16.8, 1.1);
+  plant(C, -1.45, 0, 10.3, 1.1); plant(C, 1.45, 0, -13.6, 1.1);
   C.box(1.62, 0, 10.2, 0.45, 0.9, 1.2, '#e2574c', { solid: true }); C.box(1.38, 0.35, 10.2, 0.03, 0.3, 0.3, '#ffffff', { thin: true });
 
   // ---- Crew quarters: four bunks, table, lockers
@@ -233,5 +236,6 @@ export function furnish() {
   }
   E.box(0, 0, 18.35, 1.3, 1.0, 0.5, '#3f3b58', { solid: true }); E.box(0, 1.0, 18.35, 1.4, 0.08, 0.62, '#8f86b8', {});
   spots.reactor = [0, 1.15, 18.35];
+  furnishDecks({ rooms, spots, screens, crate, chair, plant });
   void colliders;
 }

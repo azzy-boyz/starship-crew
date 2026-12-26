@@ -61,7 +61,7 @@ export function makeVerdant(low) {
     rock: () => [[paint(ball(1, 1), '#6d6aa0', 1, [0, 0.35, 0], [0.4, 0.8, 0], [1.2, 0.8, 1])], []],
   };
   const dummy = new THREE.Object3D(), plants = [];
-  const plant = (kind, spots) => { const [b, g] = kinds[kind](); for (const [parts, m] of [[b, bodyM], [g, glowM]]) { if (!parts.length) continue; const I = new THREE.InstancedMesh(mergeGeometries(parts), m, spots.length); spots.forEach(([x, z, s, y], i) => { dummy.position.set(x, y ?? height(x, z) - 0.12 * s, z); dummy.rotation.set(0, hash(x, z) * 6.28, 0); dummy.scale.setScalar(s); dummy.updateMatrix(); I.setMatrixAt(i, dummy.matrix); }); I.frustumCulled = false; group.add(I); plants.push(I); if (kind === 'fern' || kind === 'flower') I.userData.small = true; } };
+  const plant = (kind, spots) => { const [b, g] = kinds[kind](); for (const [parts, m] of [[b, bodyM], [g, glowM]]) { if (!parts.length) continue; const I = new THREE.InstancedMesh(mergeGeometries(parts), m, spots.length); spots.forEach(([x, z, s, y], i) => { dummy.position.set(x, y ?? height(x, z) - 0.12 * s, z); dummy.rotation.set(0, hash(x, z) * 6.28, 0); dummy.scale.setScalar(s); dummy.updateMatrix(); I.setMatrixAt(i, dummy.matrix); }); I.frustumCulled = false; I.userData.soft = kind === 'fern' || kind === 'flower'; group.add(I); plants.push(I); if (kind === 'fern' || kind === 'flower') I.userData.small = true; } };
   const taken = [];
   const clear = (x, z, r) => far(x, z, [0, 0]) > 48 + r && far(x, z, HEART) > 19 + r && far(x, z, RUINS) > 17 + r && far(x, z, GROVE) > 26 && far(x, z, LAKE) > 26 + r && (far(x, z, CLIFF) > 44 || r < 1) && far(x, z, CENTRE) < EDGE - 4;
   const scatter = (n, r, s0, s1, extra) => { const o = []; for (let t = 0; t < n * 14 && o.length < n; t++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * EDGE, x = CENTRE[0] + Math.cos(a) * d, z = CENTRE[1] + Math.sin(a) * d; if (!clear(x, z, r) || (extra && !extra(x, z)) || (r >= 1 && taken.some((p) => far(x, z, p) < r + p[2]))) continue; if (r >= 1) taken.push([x, z, r]); o.push([x, z, lerp(s0, s1, rnd())]); } return o; };
@@ -121,13 +121,13 @@ export function makeVerdant(low) {
   const lift = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.9, 8, 16, 1, true).translate(0, 4, 0), beamM('#8fe3ff')); lift.position.set(LIFT[0], GROUND, LIFT[1]); lift.material.fog = true; group.add(lift);
   const liftParts = [paint(cyl(2, 2.2, 0.14, 16), '#6d6a92', 1, [0, 0.05, 0]), paint(box(9, 1, 5), '#6d6a92', 1, [-3.2, 8.4, 0])]; const liftO = prop(liftParts, [paint(new THREE.TorusGeometry(1.8, 0.07, 5, 24).rotateX(Math.PI / 2), '#8fe3ff', 1.6, [0, 0.16, 0])], LIFT[0], GROUND, LIFT[1]); lamp(LIFT[0], LIFT[1], '#8fe3ff', 11, 1.6);
   for (const [x, z] of [[-7, -20], [7, -20], [-9, 24], [9, 24]]) { const o = prop([paint(cyl(0.5, 0.7, 6, 7), '#6d6a92', 1, [0, 3, 0]), paint(cyl(1.8, 2.1, 0.4, 9), '#37345a', 1, [0, 0.2, 0])], [], x, GROUND, z); solid(x, GROUND, z, 1.5, 5, 1.5); liftO.userData.legs = o; }
-  solid(0, GROUND + 3.4, -5, 22, 14, 72);
+  solid(0, GROUND + 3.4, -4, 24, 14, 100);
 
   // ---- the hidden grove: an escape pod that should not be here
   const gy = height(...GROVE); prop([paint(new THREE.CapsuleGeometry(1.5, 2.6, 3, 9), '#e6e4f2', 1, [0, 0.9, 0], [1.25, 0.5, 0.2]), paint(cyl(1.56, 1.56, 0.5, 9), '#ff6f52', 1, [0.1, 0.9, 0.1], [1.25, 0.5, 0.2]), paint(box(1.3, 1.9, 0.15), '#5f6390', 1, [1.5, 0.7, 1.5], [0.5, 0.7, 0.3]), ...[0, 1, 2, 3].map((i) => paint(ball(0.5, 0), '#4fae7a', 1, [Math.cos(i * 1.6) * 1.8, 0.1, Math.sin(i * 1.6) * 1.8], null, [1.4, 0.5, 1]))], [paint(box(0.4, 0.4, 0.1), '#c03bff', 2, [-1.25, 1.5, 0.95], [0, -0.8, 0.78])], GROVE[0], gy, GROVE[1]); solid(GROVE[0], gy - 1, GROVE[1], 3, 3, 3); lamp(GROVE[0], GROVE[1], '#c878ff', 16, 1.8);
   for (let i = 0; i < 7; i++) { const a = i * 0.9 + 1.3; prop([], [paint(cone(0.2, 0.9, 4), '#d79aff', 1.3, [0, 0.4, 0])], GROVE[0] + Math.cos(a) * 7.5, gy, GROVE[1] + Math.sin(a) * 7.5); }
   // ---- the tree that walks when nobody looks
-  const WALK = [[104, 24], [122, 36], [141, 47], [160, 52], [176, 55], [189, 62], [196.5, 69.5]];
+  const WALK = [[104, 24], [122, 36], [141, 47], [160, 52], [176, 55], [189, 62], [188.5, 73]];
   const walker = prop([paint(cyl(0.4, 0.7, 3, 6), '#7a68a8', 1, [0, 1.6, 0]), paint(ball(1.5), '#8f6fe0', 1, [0, 3.7, 0], null, [1, 0.75, 1]), paint(ball(0.9), '#a98bf0', 1, [0.9, 3.2, 0.3], null, [1, 0.7, 1]), ...[0, 1, 2, 3, 4].map((i) => paint(cone(0.2, 1.2, 4), '#6a5898', 1, [Math.cos(i * 1.257) * 0.6, 0.35, Math.sin(i * 1.257) * 0.6], [Math.sin(i * 1.257) * 0.9, 0, -Math.cos(i * 1.257) * 0.9]))], [paint(ball(0.12), '#fff3a8', 1.7, [-0.2, 2.1, -0.52]), paint(ball(0.12), '#fff3a8', 1.7, [0.2, 2.1, -0.52])], WALK[0][0], height(...WALK[0]), WALK[0][1]);
 
   let turf;
@@ -161,7 +161,7 @@ export function makeVerdant(low) {
 
   let glow = 0.75;
   return {
-    group, height, solids, bouncers, keep: [[...HEART, 22], [...LAKE, 32], [...RUINS, 21], [...GROVE, 27], [...CLIFF, 42], [29, -7, 10], ...WALK.map((p) => [...p, 5])], sites: [['The Heart Tree', ...HEART, 22], ['Singing Cliffs', ...CLIFF, 47], ['Glass Lagoon', ...LAKE, 33], ['Old Ruins', ...RUINS, 21]], WALK, walker, stones, seeds, pillars, NOTES, moss, HEART, hy, GROVE, gy, RUINS, WATER, LAKE,
+    group, height, solids, bouncers, bodyM, glowM, keep: [[...HEART, 22], [...LAKE, 32], [...RUINS, 21], [...GROVE, 27], [...CLIFF, 42], [29, -7, 10], ...WALK.map((p) => [...p, 5])], sites: [['The Heart Tree', ...HEART, 22], ['Singing Cliffs', ...CLIFF, 47], ['Glass Lagoon', ...LAKE, 33], ['Old Ruins', ...RUINS, 21]], WALK, walker, stones, seeds, pillars, NOTES, moss, HEART, hy, GROVE, gy, RUINS, WATER, LAKE,
     inBounds: (x, z) => far(x, z, CENTRE) < EDGE + 6,
     region: (x, z) => (far(x, z, GROVE) < 13 ? 'The place that is not on the map' : far(x, z, HEART) < 32 ? 'The Heart Tree' : far(x, z, CLIFF) < 46 ? 'Singing Cliffs' : far(x, z, LAKE) < 42 ? 'Glass Lagoon' : far(x, z, RUINS) < 26 ? 'Old Ruins' : far(x, z, [0, 0]) < 50 ? 'Landing Site' : 'Verdant Hollow'),
     placeWalker(i) { const [x, z] = WALK[i]; walker.position.set(x, height(x, z) - 0.05, z); },

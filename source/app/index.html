@@ -81,7 +81,7 @@ input:not([type=range]){font:inherit;font-size:17px;color:inherit;background:#12
 #stat{display:flex;align-items:center;gap:5px;margin:8px 0 0;font-weight:700;font-size:18px}#hearts{display:flex;gap:4px;margin-right:10px}
 #hearts i{width:20px;height:18px;background:#ff5f7a;clip-path:path('M10 18C4 13 0 10 0 5.5 0 2 2.5 0 5.2 0 7.3 0 9 1.200 10 3 11 1.200 12.700 0 14.800 0 17.500 0 20 2 20 5.500 20 10 16 13 10 18Z')}#hearts i.off{background:#ffffff40}
 #stat b{width:13px;height:20px;background:#7fdcff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}#dust.bump{animation:bump .25s}@keyframes bump{40%{transform:scale(1.35)}}
-#task{position:absolute;left:50%;top:18px;transform:translateX(-50%);font-size:26px;font-weight:700;white-space:pre;font-variant-numeric:tabular-nums}
+#slats{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0a0816 0 22vh,#0a081600 22.4vh 29vh,#0a0816 29.4vh 35vh,#0a081600 35.4vh 42vh,#0a0816 42.4vh 48vh,#0a081600 48.4vh 55vh,#0a0816 55.4vh 61vh,#0a081600 61.4vh 68vh,#0a0816 68.4vh)}#slats[hidden]{display:none}.arcade{display:block;margin:0 auto;border-radius:12px;width:auto!important;height:min(54vh,480px)!important;aspect-ratio:300/420;touch-action:none}#panel.play .card{width:min(460px,100%)}#count{position:absolute;inset:0;background:#0b0720;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:700;color:#ffe06a}#count[hidden]{display:none}#panel.seek .card{width:min(440px,100%)}#panel.seek .wide{margin:4px 0}#panel.seek .note{margin:0 0 12px}#task{position:absolute;left:50%;top:18px;transform:translateX(-50%);font-size:26px;font-weight:700;white-space:pre;font-variant-numeric:tabular-nums}
 #foe{position:absolute;left:50%;top:62px;transform:translateX(-50%);width:min(280px,60vw);text-align:center;font-weight:700}#foe div{height:10px;border-radius:5px;background:#120b30b0;overflow:hidden;margin-top:4px}#foebar{display:block;height:100%;width:100%;background:#ff5f7a;transition:width .15s}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 560px 260px at 0 0,#0d092290,#0d092200),radial-gradient(ellipse at center,#0000 58%,#0d092260 100%)}#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#ff2a4a20 30%,#ff2a4ac0 100%)}#hurt.on{animation:hurt .55s}@keyframes hurt{0%{opacity:.9}100%{opacity:0}}
 #hints{position:absolute;right:22px;bottom:18px;display:flex;gap:16px;font-size:15px}#hints b{background:var(--deep);border-radius:7px;padding:2px 9px;margin-right:6px}.touch #hints{display:none}
@@ -115,10 +115,10 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--hot);justify-self
 <body>
 <canvas id="view" tabindex="-1"></canvas>
 <div id="vig"></div><div id="hurt"></div><div id="fade"></div>
-<div id="hud" hidden>
+<div id="slats" hidden></div><div id="hud" hidden>
   <div id="info"><div id="room"></div><p id="goal"></p><p id="aboard"></p><div id="stat"><span id="hearts"></span><b></b><span id="dust">0</span></div></div>
-  <div id="task" hidden></div><div id="combo" hidden><b></b><span></span></div><div id="foe" hidden><span id="foename"></span><div><i id="foebar"></i></div></div>
-  <div id="hints"><span><b>Shift</b>Sprint</span><span id="hz"><b>F</b>Zap</span><span id="hb"><b>H</b>Hoverboard</span><span id="hf"><b>R</b>Bonk <b>G</b>Grab <b>X</b>Flop</span></div>
+  <div id="count" hidden></div><div id="task" hidden></div><div id="combo" hidden><b></b><span></span></div><div id="foe" hidden><span id="foename"></span><div><i id="foebar"></i></div></div>
+  <div id="hints"><span><b>Shift</b>Sprint</span><span id="hz"><b>F</b>Zap</span><span id="hb"><b>H</b>Hoverboard</span><span id="hf"><b>R</b>Bonk <b>G</b>Grab <b>X</b>Flop</span><span id="hd"><b>X</b>Duck</span></div>
   <div id="dot"></div>
   <canvas id="mini" hidden></canvas><div id="pins"></div>
   <div id="chat"><div id="chatlog" role="log"></div><form id="chatform" hidden><select id="chatto" aria-label="Send to"></select><input id="chatin" maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="Say something" aria-label="Message"><button class="main">Send</button><button type="button" id="chatx">Close</button></form></div>
@@ -135,7 +135,7 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--hot);justify-self
   <h1>Starship Crew</h1>
   <p>Your ship has gone dark in the middle of nowhere. Get up, look around and bring it back to life.</p>
   <label id="namebox" hidden>Your name<input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Crewmate"></label><div class="row"><button id="start" class="main">Wake up</button><button id="home">Go to Wobbleton</button><button id="realms" hidden>Online realms</button><button id="getapp" hidden>Get the app</button></div>
-  <dl class="keys pc"><dt>W A S D</dt><dd>Walk (hold Shift to sprint)</dd><dt>Mouse</dt><dd>Look around</dd><dt>E</dt><dd>Use things</dd><dt>Click or F</dt><dd>Fire your zapper</dd><dt>Space</dt><dd>Jump</dd><dt>H</dt><dd>Hoverboard, on worlds</dd><dt>R, G, X</dt><dd>Bonk, pick up and throw, flop</dd><dt>J</dt><dd>Silly things to do</dd><dt>V, B</dt><dd>See your astronaut, dance</dd><dt>M</dt><dd>Map</dd><div id="crewkey" hidden><dt>T</dt><dd>Chat</dd><dt>C</dt><dd>Crew and friends</dd></div></dl>
+  <dl class="keys pc"><dt>W A S D</dt><dd>Walk (hold Shift to sprint)</dd><dt>Mouse</dt><dd>Look around</dd><dt>E</dt><dd>Use things</dd><dt>Click or F</dt><dd>Fire your zapper</dd><dt>Space</dt><dd>Jump</dd><dt>H</dt><dd>Hoverboard, on worlds and in the Hangar</dd><dt>R, G, X</dt><dd>Bonk, pick up and throw, flop (X ducks on the ship)</dd><dt>J</dt><dd>Quests</dd><dt>V, B</dt><dd>See your astronaut, dance</dd><dt>M</dt><dd>Map</dd><div id="crewkey" hidden><dt>T</dt><dd>Chat</dd><dt>C</dt><dd>Crew and friends</dd></div></dl>
   <dl class="keys mob"><dt>Left thumb</dt><dd>Walk (tap Sprint to run)</dd><dt>Right thumb</dt><dd>Look around</dd></dl>
   <div id="ver"></div>
 </div></div>
@@ -145,7 +145,7 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--hot);justify-self
   <label>Volume<input id="vol" type="range" min="0" max="1" step="0.05"></label>
   <label>Graphics<select id="gfx"><option value="high">High (glow)</option><option value="low">Fast</option></select></label>
   <label>Others can bonk me<input id="nobonk" type="checkbox"></label>
-  <div class="row"><button id="resume" class="main">Keep playing</button><button id="phome">Go to Wobbleton</button><button id="silly">Silly things to do</button><button id="full">Full screen</button><button id="restart">Start over</button></div>
+  <div class="row"><button id="resume" class="main">Keep playing</button><button id="phome">Go to Wobbleton</button><button id="pseek">Hide and seek</button><button id="silly">Quests</button><button id="full">Full screen</button><button id="restart">Start over</button></div>
 </div></div>
 <div id="panel" hidden><div class="card"><h2 id="paneltitle"></h2><div id="panelbody"></div><div class="row"><button id="close" class="main">Close</button></div></div></div>
 <div id="load"><h2>Starship Crew</h2><div id="track"><div id="bar"></div></div><div id="loadtext">Loading</div></div>

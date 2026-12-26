@@ -30,6 +30,8 @@ export function wild(where) {                    // the sound of being outside: 
   place = where; const [f, g] = AIR[where] || [520, 0]; if (where) wind.f.frequency.value = f; wind.gain.setTargetAtTime(g, ac.currentTime, 0.8);
 }
 export const note = (f, g = 0.16) => { tone(f, f, 1.1, g, 'triangle'); tone(f * 2, f * 2, 0.7, g * 0.4); };
+export const giggle = (g) => { for (let i = 0; i < 4; i++) tone(900 + (i % 2) * 260 + Math.random() * 90, 1150 + (i % 2) * 260, 0.08, 0.09 * g, 'triangle', i * 0.1); };
+export const patter = (g) => tone(180, 90, 0.07, 0.12 * g, 'square');
 const audioThud = () => thud();
 export const thud = () => { tone(90, 38, 0.3, 0.2, 'triangle'); hiss(300, 80, 0.2, 0.2); };
 let mg, mTimer = 0, mStep = 0, mNext = 0, mSong = 0;

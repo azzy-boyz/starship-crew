@@ -60,7 +60,7 @@ export function makeFoes(loc, V, X) {                 // X finds good places to 
 const near = (x, z) => { const { P } = G; let d = Math.hypot(P.pos.x - x, P.pos.z - z), mine = true; for (const o of others.values()) if (o.flags & 4 && Math.hypot(o.pos.x - x, o.pos.z - z) < d - 1) mine = false; return [d, mine]; };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // Can a foe stand here?
-function open(V, f, x, z) { const h = V.height(x, z); if (Math.hypot(x, z) < 43 || !V.inBounds(x, z) || (V.LAVA !== undefined && h < V.LAVA + 1.1) || h < V.WATER || (f.kind !== 2 && Math.abs(h - f.gy) > 1.1)) return false; for (const c of V.solids) if (c.on && x + 0.5 > c.x0 && x - 0.5 < c.x1 && z + 0.5 > c.z0 && z - 0.5 < c.z1 && h + 1.2 > c.y0 && h + 0.5 < c.y1) return false; return true; }
+function open(V, f, x, z) { const h = V.height(x, z); if (Math.hypot(x, z) < 43 || !V.inBounds(x, z) || (V.LAVA !== undefined && h < V.LAVA + 1.1) || h < V.WATER || (f.kind !== 2 && Math.abs(h - f.gy) > 1.1)) return false; for (const c of V.at(x, z)) if (c.on && x + 0.5 > c.x0 && x - 0.5 < c.x1 && z + 0.5 > c.z0 && z - 0.5 < c.z1 && h + 1.2 > c.y0 && h + 0.5 < c.y1) return false; return true; }
 function go(V, f, dx, dz) { const nx = f.x + dx, nz = f.z + dz; if (open(V, f, nx, nz)) { f.x = nx; f.z = nz; return true; } if (open(V, f, nx, f.z)) { f.x = nx; return true; } if (open(V, f, f.x, nz)) { f.z = nz; return true; } return false; }
 function shoot(f, x, y, z, tx, ty, tz, speed) { const o = orbs.find((q) => q.t <= 0); if (!o) return; o.m.material.color.set(f.L.glow).multiplyScalar(1.5); o.m.position.set(x, y, z); o.v.set(tx - x, ty - y, tz - z).normalize().multiplyScalar(speed); o.t = 3; o.m.visible = true; }
 
@@ -117,7 +117,7 @@ export function tickFoes(dt, T, V, eye) {
   }
   for (const o of orbs) {
     if (o.t <= 0) continue; o.t -= dt; const q = o.m.position; q.addScaledVector(o.v, dt); o.m.scale.setScalar(1 + Math.sin(T * 30) * 0.15); if (Math.random() < 0.5) burst(q.x, q.y, q.z, o.m.material.color, 1, { speed: 0.3, up: 0.2, g: 0, t: 0.35, size: 0.14 });
-    if (Math.hypot(q.x - P.pos.x, q.z - P.pos.z) < 0.62 && q.y > P.pos.y - 0.1 && q.y < P.pos.y + 1.95 && S.out) { A.hurt(1, q.x - o.v.x, q.z - o.v.z); o.t = 0; } else if (q.y < V.height(q.x, q.z) || V.solids.some((c) => c.on && q.x > c.x0 && q.x < c.x1 && q.y > c.y0 && q.y < c.y1 && q.z > c.z0 && q.z < c.z1)) o.t = 0; if (o.t <= 0) { o.m.visible = false; burst(q.x, q.y, q.z, o.m.material.color, 6, { speed: 2, up: 1, t: 0.3 }); }
+    if (Math.hypot(q.x - P.pos.x, q.z - P.pos.z) < 0.62 && q.y > P.pos.y - 0.1 && q.y < P.pos.y + 1.95 && S.out) { A.hurt(1, q.x - o.v.x, q.z - o.v.z); o.t = 0; } else if (q.y < V.height(q.x, q.z) || V.at(q.x, q.z).some((c) => c.on && q.x > c.x0 && q.x < c.x1 && q.y > c.y0 && q.y < c.y1 && q.z > c.z0 && q.z < c.z1)) o.t = 0; if (o.t <= 0) { o.m.visible = false; burst(q.x, q.y, q.z, o.m.material.color, 6, { speed: 2, up: 1, t: 0.3 }); }
   }
   for (const r of rings) { if (!r.r) continue; r.r += dt * 10; r.m.scale.set(r.r, 3, r.r); r.m.material.opacity = Math.max(0, 1 - r.r / 13); const d = Math.hypot(P.pos.x - r.m.position.x, P.pos.z - r.m.position.z); if (r.own && Math.abs(d - r.r) < 0.6 && P.ground && Math.abs(P.pos.y - r.m.position.y) < 1.6) A.hurt(1, r.m.position.x, r.m.position.z); if (r.r > 13) { r.r = 0; r.m.visible = false; } }
 }

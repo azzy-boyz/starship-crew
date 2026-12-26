@@ -167,6 +167,6 @@ export function makeHull() {
   }
   const fin = put(new THREE.BoxGeometry(0.7, 9, 8), coral, 0, 9, 25); fin.geometry.translate(0, 0, 0); fin.rotation.x = -0.35;
   put(new THREE.CylinderGeometry(0.12, 0.2, 6, 5), grey, 0, 11.5, -10); const beacon = put(new THREE.SphereGeometry(0.35, 8, 6), glow('#ff5a5a', 3), 0, 14.6, -10);
-  g.userData.beacon = beacon;
+  g.userData.beacon = beacon; g.scale.set(1.15, 1.15, 1.45); g.position.y = 0.9;
   return g;
 }

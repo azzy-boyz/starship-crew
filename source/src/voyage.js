@@ -7,6 +7,7 @@ import { makeEcho } from './echo.js';
 import { makeHome } from './home.js';
 import * as quests from './quests.js';
 import { makeExtras } from './extras.js';
+import { solidify } from './solid.js';
 import { clearLoot } from './action.js';
 import { clearShots } from './foes.js';
 import { spots } from './ship.js';
@@ -36,7 +37,7 @@ export function setupVoyage(game) {
 function build(loc) {
   if (!MAKE[loc]) return; if (!built[loc]) {
     const w = built[loc] = MAKE[loc](G.isTouch), T = (p, l, a, o = {}) => G.thing(p, l, a, { ...o, out: true, when: () => G.W.loc === loc && (!o.when || o.when()) }); w.group.visible = false; G.scene.add(w.group); w.fogO = new THREE.FogExp2(...(w.fog || ['#16324f', 0.0135]));
-    T([LIFT[0], GROUND + 1.2, LIFT[1]], () => 'Ride the light up to the ship', () => goIn(), { r: 3.2 }); Q[loc] = quests[loc]?.(G, w, T) || { goal: () => '' }; w.x = makeExtras(loc, w, G, T); w.setup?.(G, T, w.x); w.stuff.done();
+    T([LIFT[0], GROUND + 1.2, LIFT[1]], () => 'Ride the light up to the ship', () => goIn(), { r: 3.2 }); Q[loc] = quests[loc]?.(G, w, T) || { goal: () => '' }; w.x = makeExtras(loc, w, G, T); w.setup?.(G, T, w.x); w.stuff.done(); solidify(w, [w.bodyM, w.glowM, ...w.x.mats]);
   }
   if (V && V !== built[loc]) V.group.visible = false; V = built[loc];
 }
@@ -101,7 +102,7 @@ export function tick(dt, T, eye, dir, px) {
     warp.material.uniforms.t.value = j.t; warp.material.uniforms.k.value = Math.min(1, Math.max(0, (j.t - 3) * 0.8)) * (j.t > 9 ? Math.max(0, 10 - j.t) : 1);
     if (j.t > 10) { const loc = j.to; blink(); arrive(loc); S.shake = 0.7; sfx.arrive(); G.toast(loc === 'space' ? 'Back in open space.' : loc === 'echo' ? 'The jump ends. Outside, very close, is another ship.' : loc === 'home' ? 'Welcome to Wobbleton! Your ship is right behind you.' : `You have landed on ${LABEL[loc]}. Go out through the Airlock.`); if (loc === 'home') goOut(true); }
   }
-  if (!V?.group.visible) return; V.update(dt, T, has, eye, S.out, px, P); if (!S.out) return;
+  if (!V?.group.visible) return; V.update(dt, T, has, eye, S.out, px, P); if (!S.out) return; V.followSolids(P);
   const name = V.region(P.pos.x, P.pos.z, P.pos.y); if (name !== zoneName) { zoneName = name; S.room = ''; G.$('room').textContent = name; }
   if (!P.fly) hazards(dt); Q[W.loc].tick?.(dt, T, eye, dir); if (S.mode !== 'menu') V.x.tick(dt);
 }

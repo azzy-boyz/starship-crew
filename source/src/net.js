@@ -17,6 +17,7 @@ export const showCode = (c) => c.slice(0, 4) + '-' + c.slice(4);
 let H = {}, me = null, links = [], started = false, clock = 0;
 let book = { friends: {}, asks: {}, sent: {}, blocked: {}, rel: {} };          // all keyed by public key
 const id = hex(crypto.getRandomValues(new Uint8Array(6))), seen = new Set();
+export const myId = id;
 let ship = null;                                                              // { secret, key, topic, host, world }
 let eph = null;                                                               // a key pair for this visit only. It locks friend requests, so nobody else on a realm's ship can read who is asking
 let knocking = null, guests = new Map();                                       // guests: public key -> their id, while hosting

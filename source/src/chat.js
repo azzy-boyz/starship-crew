@@ -46,7 +46,7 @@ function send() {
 // ---------- someone asks to be friends
 export function askCard(a) { if (asks.some((q) => q.key === a.key)) return; asks.push(a); if (asks.length === 1) showAsk(); }
 export function dropAsk(key) { const i = asks.findIndex((q) => q.key === key); if (i < 0) return; asks.splice(i, 1); if (!i) showAsk(); }
-function showAsk() { const a = asks[0], c = G.$('ask'); c.hidden = !a; askT = 25; if (a) { G.$('askname').textContent = `${a.name} wants to be friends.`; G.$('asknote').textContent = a.note; sfx.beep(); } }
+function showAsk() { const a = asks[0], c = G.$('ask'); c.hidden = !a; askT = 25; if (a) { G.$('askname').textContent = a.title || `${a.name} wants to be friends.`; G.$('asknote').textContent = a.note; sfx.beep(); } }
 export function answer(yes) { const a = asks[0]; if (!a) return false; asks.shift(); yes ? a.yes() : a.no(); showAsk(); return true; }
 export function tickChat(dt) { if (asks.length && (askT -= dt) < 0) { asks.shift(); showAsk(); G.$('news').hidden = false; } }
 

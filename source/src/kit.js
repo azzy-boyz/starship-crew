@@ -54,7 +54,8 @@ export class Room {
     g.applyMatrix4(m);
     const c = Math.abs(Math.cos(o.ry || 0)), s = Math.abs(Math.sin(o.ry || 0));
     const ex = sx * c + sz * s, ez = sx * s + sz * c;
-    if (o.solid) this.collide(x, y + sy / 2, z, ex, sy, ez);
+    // anything you can see and could bump into is solid, unless it is marked thin (small or soft) or open
+    if (o.solid || (!o.glow && !o.thin && !o.open && y < 1.65 && y + sy > 0.42)) this.collide(x, y + sy / 2, z, o.rz || o.rx ? Math.max(ex, 0.1) : ex, sy, ez);
     if (!o.glow && !o.thin && !o.rx && !o.rz && sx * sy * sz > 0.01) this.occlude(x, y + sy / 2, z, ex, sy, ez);
     (o.glow ? this.glow : this.parts).push({ g, c: col(color), k: o.glow || 1 });
     return this;
@@ -66,7 +67,7 @@ export class Room {
     g.translate(x, y, z); g.computeVertexNormals();
     g.computeBoundingBox();
     const b = g.boundingBox, s = b.getSize(new THREE.Vector3()), m = b.getCenter(new THREE.Vector3());
-    if (o.solid) this.collide(m.x, m.y, m.z, s.x * 0.9, s.y, s.z * 0.9);
+    if (o.solid || (!o.glow && !o.thin && !o.open && b.min.y < 1.65 && b.max.y > 0.42)) this.collide(m.x, m.y, m.z, s.x * 0.9, s.y, s.z * 0.9);
     if (!o.glow && !o.thin && s.x * s.y * s.z > 0.02) this.occlude(m.x, m.y, m.z, s.x * 0.7, s.y * 0.95, s.z * 0.7);
     (o.glow ? this.glow : this.parts).push({ g, c: col(color), k: o.glow || 1 });
     return this;
@@ -88,7 +89,7 @@ export class Room {
     const { x0, x1, z0, z1, h } = this, w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     // floor tiles
     const base = col(this.floor);
-    const nx = Math.round(w), nz = Math.round(d);
+    const q = this.tile || 1, nx = Math.round(w / q), nz = Math.round(d / q);
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const g = new THREE.PlaneGeometry(w / nx, d / nz, 3, 3).rotateX(-Math.PI / 2).translate(x0 + (i + 0.5) * w / nx, 0, z0 + (j + 0.5) * d / nz);
       const k = 0.9 + rand() * 0.16 + ((i + j) % 2 ? 0.05 : 0);
@@ -144,7 +145,10 @@ export class Room {
   bake() {
     const amb = col(this.ambient).multiplyScalar(this.ambientI);
     const occ = new Float32Array(this.occ), L = this.lights.map((l) => ({ ...l, c: col(l.color), y: l.y ?? this.h - 0.22 }));
+    // only the things close to a part, or between it and a lamp, can put it in the shade
+    const some = (x0, x1, y0, y1, z0, z1) => { const o = []; for (let i = 0; i < occ.length; i += 6) if (occ[i] < x1 && occ[i + 1] > x0 && occ[i + 2] < y1 && occ[i + 3] > y0 && occ[i + 4] < z1 && occ[i + 5] > z0) for (let k = 0; k < 6; k++) o.push(occ[i + k]); return new Float32Array(o); };
     const geos = this.parts.map((p) => {
+      p.g.computeBoundingBox(); const { min: a, max: b } = p.g.boundingBox, near = some(a.x - 1.65, b.x + 1.65, a.y - 1.65, b.y + 1.65, a.z - 1.65, b.z + 1.65), way = L.map((l) => { const lw = (l.w ?? 1.6) * 0.4, ld = (l.d ?? 0.35) * 0.4; return some(Math.min(a.x - 0.05, l.x - lw), Math.max(b.x + 0.05, l.x + lw), Math.min(a.y - 0.05, l.y), Math.max(b.y + 0.05, l.y), Math.min(a.z - 0.05, l.z - ld), Math.max(b.z + 0.05, l.z + ld)); });
       const P = p.g.attributes.position.array, N = p.g.attributes.normal.array, C = new Float32Array(P.length);
       for (let i = 0; i < P.length; i += 3) {
         const nx = N[i], ny = N[i + 1], nz = N[i + 2];
@@ -153,12 +157,12 @@ export class Room {
         for (const d of DIRS) {
           let dx = nx + d[0] * 0.98, dy = ny + d[1] * 0.98, dz = nz + d[2] * 0.98;
           const l = 1 / (Math.hypot(dx, dy, dz) || 1);
-          ao += trace(occ, x, y, z, dx * l, dy * l, dz * l, 1.6, false) / 1.6;
+          ao += trace(near, x, y, z, dx * l, dy * l, dz * l, 1.6, false) / 1.6;
         }
         ao = Math.pow(ao / DIRS.length, 1.25);
         const hemi = (0.8 + 0.2 * ny) * ao;
         let r = amb.r * hemi, g = amb.g * hemi, b = amb.b * hemi;
-        for (const l of L) {
+        for (const [li, l] of L.entries()) {
           const lw = (l.w ?? 1.6) * 0.4, ld = (l.d ?? 0.35) * 0.4;
           for (let s = -1; s <= 1; s++) {
             const dx = l.x + lw * s - x, dy = l.y - y, dz = l.z + ld * s - z, d2 = dx * dx + dy * dy + dz * dz;
@@ -166,7 +170,7 @@ export class Room {
             const d = Math.sqrt(d2) || 1, nd = (dx * nx + dy * ny + dz * nz) / d;
             const wrap = (nd + 0.15) / 1.15;       // slight wrap keeps shadows friendly
             if (wrap <= 0) continue;
-            if (trace(occ, x, y, z, dx / d, dy / d, dz / d, d - 0.25, true) < d - 0.25) continue;
+            if (trace(way[li], x, y, z, dx / d, dy / d, dz / d, d - 0.25, true) < d - 0.25) continue;
             const e = (l.i * wrap) / (1 + d2 * 0.14) / 3 * (0.4 + 0.6 * ao);
             r += l.c.r * e; g += l.c.g * e; b += l.c.b * e;
           }

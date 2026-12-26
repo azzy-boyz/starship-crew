@@ -35,7 +35,7 @@ export function makeLand({ low, seed, shape, clear, metal = '#6d6a92', style = '
   const glow = (geo, c, x, y, z, o = {}) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, ...o })); m.position.set(x, y, z); group.add(m); return m; };
   const beam = (x, y, z, c, r = 0.8, h = 150) => glow(new THREE.CylinderGeometry(r, r, h, 10, 1, true).translate(0, h / 2, 0), c, x, y, z, { transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const dummy = new THREE.Object3D(), small = [], taken = [];
-  const plant = ([b, g], at, tiny, shade = 1.3) => { if (!tiny) for (const [x, z, s] of at) shades.push([x, z, shade * s * 1.5]); for (const [parts, m] of [[b, bodyM], [g, glowM]]) { if (!parts.length || !at.length) continue; const I = new THREE.InstancedMesh(mergeGeometries(parts), m, at.length); at.forEach(([x, z, s, y], i) => { dummy.position.set(x, y ?? height(x, z) - 0.12 * s, z); dummy.rotation.set(0, hash(x, z) * 6.28, 0); dummy.scale.setScalar(s); dummy.updateMatrix(); I.setMatrixAt(i, dummy.matrix); }); I.frustumCulled = false; group.add(I); if (tiny) small.push(I); } };
+  const plant = ([b, g], at, tiny, shade = 1.3) => { if (!tiny) for (const [x, z, s] of at) shades.push([x, z, shade * s * 1.5]); for (const [parts, m] of [[b, bodyM], [g, glowM]]) { if (!parts.length || !at.length) continue; const I = new THREE.InstancedMesh(mergeGeometries(parts), m, at.length); at.forEach(([x, z, s, y], i) => { dummy.position.set(x, y ?? height(x, z) - 0.12 * s, z); dummy.rotation.set(0, hash(x, z) * 6.28, 0); dummy.scale.setScalar(s); dummy.updateMatrix(); I.setMatrixAt(i, dummy.matrix); }); I.frustumCulled = false; I.userData.soft = !!tiny; group.add(I); if (tiny) small.push(I); } };
   const scatter = (n, r, s0, s1, extra) => { const o = [], R = r >= 1 ? rnd : loose; for (let t = 0; t < n * 14 && o.length < n; t++) { const a = R() * 6.283, d = Math.sqrt(R()) * EDGE, x = CENTRE[0] + Math.cos(a) * d, z = CENTRE[1] + Math.sin(a) * d; if (far(x, z, CENTRE) > EDGE - 4 || Math.hypot(x, z) < 48 + r || !clear(x, z, r) || (extra && !extra(x, z)) || (r >= 1 && taken.some((p) => far(x, z, p) < r + p[2]))) continue; if (r >= 1) taken.push([x, z, r]); o.push([x, z, lerp(s0, s1, R())]); } return o; };
   const bouncer = (x, z, v, o, y = height(x, z)) => { const b = { x, z, y, v, o, t: 0 }; bouncers.push(b); return b; };
 
@@ -43,7 +43,7 @@ export function makeLand({ low, seed, shape, clear, metal = '#6d6a92', style = '
   const lift = beam(LIFT[0], GROUND, LIFT[1], '#8fe3ff', 1.7, 8); lift.material.fog = true;
   prop([paint(cyl(2, 2.2, 0.14, 16), metal, 1, [0, 0.05, 0]), paint(box(9, 1, 5), '#6d6a92', 1, [-3.2, 8.4, 0])], [paint(new THREE.TorusGeometry(1.8, 0.07, 5, 24).rotateX(Math.PI / 2), '#8fe3ff', 1.6, [0, 0.16, 0])], LIFT[0], GROUND, LIFT[1]); lamp(LIFT[0], LIFT[1], '#8fe3ff', 11, 1.6);
   for (const [x, z] of [[-7, -20], [7, -20], [-9, 24], [9, 24]]) { prop([paint(cyl(0.5, 0.7, 6, 7), '#6d6a92', 1, [0, 3, 0]), paint(cyl(1.8, 2.1, 0.4, 9), '#37345a', 1, [0, 0.2, 0])], [], x, GROUND, z); solid(x, GROUND, z, 1.5, 5, 1.5); }
-  solid(0, GROUND + 3.4, -5, 22, 14, 72);
+  solid(0, GROUND + 3.4, -4, 24, 14, 100);
 
   // ---- ground: tint(q, x, y, z, n) picks the colour, then light from the sky and every lamp nearby is baked in
   let grass; function ground(tint, sun = [-0.35, 0.8, -0.45], base = 0.42, lush = () => 1) {
@@ -82,7 +82,7 @@ export function makeLand({ low, seed, shape, clear, metal = '#6d6a92', style = '
   // A small round robot, in the shape of Moss, painted to order.
   const robot = (x, z, body, band, eyes, extra = [], glows = []) => { const y = height(x, z), o = prop([paint(ball(0.62, 1), body, 1, [0, 0.95, 0], null, [1, 0.95, 0.9]), paint(cyl(0.66, 0.66, 0.16, 10), band, 1, [0, 0.8, 0]), paint(box(0.24, 0.34, 0.3), '#4c5468', 1, [-0.28, 0.17, 0]), paint(box(0.24, 0.34, 0.3), '#4c5468', 1, [0.28, 0.17, 0]), paint(cyl(0.06, 0.06, 0.7, 5), '#4c5468', 1, [0.72, 0.8, -0.1], [0.5, 0, 0.3]), paint(cyl(0.06, 0.06, 0.7, 5), '#4c5468', 1, [-0.72, 0.8, -0.1], [0.5, 0, -0.3]), ...extra], [paint(ball(0.12), eyes, 1.7, [-0.2, 1.1, -0.52]), paint(ball(0.12), eyes, 1.7, [0.2, 1.1, -0.52]), ...glows], x, y, z); solid(x, y, z, 1, 1.8, 1); return { o, x, y, z }; };
   const base = {
-    group, height, solids, bouncers, WATER: -999, inBounds: (x, z) => far(x, z, CENTRE) < EDGE + 6, glowM,
+    group, height, solids, bouncers, WATER: -999, inBounds: (x, z) => far(x, z, CENTRE) < EDGE + 6, glowM, bodyM,
     tickBase(dt, T, wake, eye, outside, px, folk = [], P) {
       if (grass) { grass.visible = outside; grass.update(P || { pos: eye }, fog); }
       if (skyM) { skyM.uniforms.t.value = T; skyM.uniforms.wake.value += (wake - skyM.uniforms.wake.value) * Math.min(1, dt); sky.position.copy(eye); }
