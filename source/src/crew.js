@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { makeAvatar, SUITS } from './avatar.js';
 import { shadow } from './fx.js';
-import { net, sendMe, sendCrew, visit, tidyCode, showCode, REALMS, REALM_MAX, realmCount, joinRealm, mute } from './net.js';
+import { net, sendMe, sendCrew, visit, tidyCode, showCode, REALMS, REALM_MAX, realmCount, joinRealm, mute, isFriend, canAsk, answerAsk, quiet, report } from './net.js';
 
 export const EMOTES = ['Hello!', 'Follow me!', 'Look at this!', 'Nice!', 'Wait for me!', 'Ready to go?'];
 export const others = new Map();
@@ -29,6 +29,8 @@ export function removeOther(id) {
 }
 export function moveOther([id, ...v]) { const o = others.get(id); if (!o) return; o.buf.push([performance.now(), ...v]); if (o.buf.length > 20) o.buf.shift(); }
 export function emote(id, k) { const o = others.get(id); if (!o) return; drop(o.bubble); o.bubble = label(EMOTES[k], true); o.bubble.position.y = 2.32; o.av.group.add(o.bubble); o.bubbleT = 4; if (k === 0) o.av.wave(); }
+
+export function say(id, text) { const o = others.get(id); if (!o) return; drop(o.bubble); o.bubble = label(text.length > 42 ? `${text.slice(0, 40)}...` : text, true); o.bubble.position.y = 2.32; o.av.group.add(o.bubble); o.bubbleT = 6; }
 
 // Shown slightly in the past, so movement stays smooth when messages arrive unevenly.
 export function tickOthers(dt, out, ground) {
@@ -57,10 +59,20 @@ export function crewPanel(body, g) {
 }
 export function closeCrew() { live = realms = null; }
 let realms = null;
-export function realmPanel(body, g) { const l = el('div', '', 'live'); body.append(el('p', `Each realm is one big ship that everyone in it shares, up to ${REALM_MAX} at a time. You all start on board, and anyone can use the star map to fly the whole crew to a world. You talk with set phrases, and nobody sees your real name.`), l); realms = { l, g }; refreshRealms(); }
+export function realmPanel(body, g) { const l = el('div', '', 'live'); body.append(el('p', `Each realm is one big ship that everyone in it shares, up to ${REALM_MAX} at a time. You all start on board, and anyone can use the star map to fly the whole crew to a world. Nobody sees your real name. You can use set phrases, or turn on typed chat.`), l); realms = { l, g }; refreshRealms(); }
 export function refreshRealms() {
   if (!realms) return; const { l, g } = realms; l.replaceChildren(); if (!net.on) return l.append(el('p', 'Connecting. If this takes long, check your internet.', 'note'));
   REALMS.forEach((n, i) => { const c = realmCount(i), here = net.realm === i, r = row(n, here ? 'You are here' : c ? `${c} playing` : 'Empty', ...(here ? [] : [btn(c >= REALM_MAX ? 'Full' : 'Join', () => { g.close(); joinRealm(i); }, c && c < REALM_MAX ? 'main' : '')])); r.classList.toggle('online', c > 0); l.append(r); });
+}
+const PLACE = { space: 'in open space', verdant: 'at Verdant Hollow', cinder: 'at Cinder Reach', frost: 'at Frostfall', echo: 'at the Unknown Signal' };
+export const status = (f) => (!f.online ? 'Offline' : `Online${f.realm >= 0 ? `, in the ${REALMS[f.realm]} realm` : f.here ? ', on your ship' : f.at ? `, on ${f.at}'s ship` : ''}${f.loc ? `, ${PLACE[f.loc]}` : ''}`);
+// The friend button for someone on board, whatever stage the two of you are at.
+const friendly = (p) => (isFriend(p) || (!p.e && net.realm >= 0) ? [] : p.wants ? [btn('Accept', () => answerAsk(p.id, true), 'main'), btn('No', () => answerAsk(p.id, false))] : canAsk(p) || !p.asked ? [btn('Add friend', () => sendCrew({ t: 'befriend', id: p.id }))] : [Object.assign(btn('Asked', () => {}), { disabled: true })]);
+// Everyone you know, for the list under the map.
+export function people(box, g) {
+  const rows = [...net.crew.values()].map((p) => { const r = row(p.name, g.where(p.id), ...friendly(p)); r.classList.add('online'); return r; }), away = net.friends.filter((f) => f.online && !f.here && !(net.host === f.code && !net.mine));
+  for (const f of away) { const r = row(f.name, status(f), f.realm >= 0 ? btn('Join realm', () => { g.close(); joinRealm(f.realm); }, 'main') : btn('Visit', () => { g.close(); visit(f.code); }, 'main')); r.classList.add('online'); rows.push(r); }
+  const k = rows.map((r) => r.textContent).join(); if (box.dataset.k === k && box.children.length) return; box.dataset.k = k; box.replaceChildren(el('h3', 'Friends and crew'), ...(rows.length ? rows : [el('p', net.on ? 'Nobody else is here right now. When friends are online, you can see where they are.' : 'Connecting.', 'note')]));
 }
 const row = (name, note, ...b) => { const r = el('div', '', 'person'), w = el('div'); w.append(el('b', name), el('span', note)); r.append(w, ...b); return r; };
 export function refreshPanel() {
@@ -68,20 +80,21 @@ export function refreshPanel() {
   if (!net.on) { top.append(el('p', 'Connecting. If this takes long, check your internet. You can keep playing meanwhile.', 'note')); return; }
   if (net.realm >= 0) {
     top.append(el('p', `You are on the ${REALMS[net.realm]} realm's ship with everyone else who joined it. Names here are made up. Use the star map on the Bridge to fly somewhere together.`)); low.append(btn('Go back to my ship', () => { g.close(); visit(net.code); }, 'wide'));
-    if (net.crew.size) low.append(el('h3', 'On this ship')); for (const p of net.crew.values()) low.append(row(p.name, '', btn('Hide player', () => mute(p.id)))); return;
+    if (net.crew.size) low.append(el('h3', 'On this ship')); for (const p of net.crew.values()) low.append(row(p.name, isFriend(p) ? 'Your friend' : p.wants ? 'Wants to be friends' : '', ...friendly(p), btn(net.quiet.has(p.id) ? 'Unmute' : 'Mute', () => quiet(p.id)), sure('Hide', () => mute(p.id)), sure('Report', () => { report(p.id); g.toast(`${p.name} is hidden from you. If someone else here reports them too, their chat stops for everyone on this ship.`); }))); if (net.crew.size) low.append(el('p', 'Friends can see your crew name, see when you are online and visit your ship. Only say yes to people you know or like playing with.', 'note'), el('p', 'Mute stops their chat for you. Hide makes them disappear for you. Report hides them, and if two players report the same person, their chat stops for everyone on this ship. Nobody runs the realms, so reports do not go to a person.', 'note'));
+    { const b = btn(g.chatOn() ? 'Turn typed chat off' : 'Turn typed chat on', () => { g.setChat(!g.chatOn()); refreshPanel(); }, 'wide'); low.append(b); } return;
   }
   const mine = el('div', '', 'mycode'); mine.append(el('span', 'Your crew code'), el('strong', showCode(net.code)), btn('Copy invite link', async (e) => { const b = e.currentTarget, url = location.origin + location.pathname + '#' + net.code; try { await navigator.clipboard.writeText(url); b.textContent = 'Copied'; } catch { g.toast(url); } }));
   top.append(mine, el('p', 'Anyone with your code can visit while you are online. Friends can see when you are online and drop in.', 'note'));
   if (!net.mine) low.append(btn('Go back to my ship', () => { g.close(); visit(net.code); }, 'wide'));
   if (net.crew.size) {
     low.append(el('h3', net.mine ? 'On your ship now' : `On ${net.shipName}'s ship`));
-    for (const p of net.crew.values()) low.append(row(p.name, '', btn('Add friend', () => sendCrew({ t: 'befriend', id: p.id })), ...(net.mine ? [sure('Remove', () => sendCrew({ t: 'kick', id: p.id }))] : [])));
+    for (const p of net.crew.values()) low.append(row(p.name, isFriend(p) ? 'Your friend' : p.wants ? 'Wants to be friends' : '', ...friendly(p), net.mine ? sure('Remove', () => sendCrew({ t: 'kick', id: p.id })) : sure('Hide player', () => mute(p.id))));
   }
   if (net.asks.length) { low.append(el('h3', 'Friend requests')); for (const a of net.asks) low.append(row(a.name, '', btn('Accept', () => sendMe({ t: 'accept', code: a.code }), 'main'), btn('No', () => sendMe({ t: 'decline', code: a.code })))); }
   low.append(el('h3', 'Friends'));
   if (!net.friends.length) low.append(el('p', 'No friends yet. Send someone your invite link, or type their code above.', 'note'));
   for (const f of [...net.friends].sort((a, b) => b.online - a.online || a.name.localeCompare(b.name))) {
-    const here = !net.mine && net.host === f.code, r = row(f.name, f.online ? (f.realm >= 0 ? `Online, in the ${REALMS[f.realm]} realm` : f.here ? 'On your ship' : f.at ? `Online, on ${f.at}'s ship` : 'Online') : 'Offline', ...(here || f.here || !f.online ? [] : [f.realm >= 0 ? btn('Join realm', () => { g.close(); joinRealm(f.realm); }, 'main') : btn('Visit', () => { g.close(); visit(f.code); }, 'main')]), ...(f.online && net.mine && !f.here ? [btn('Invite', (e) => { sendMe({ t: 'invite', code: f.code }); e.currentTarget.textContent = 'Invited'; })] : []), sure('Unfriend', () => sendMe({ t: 'remove', code: f.code })));
+    const here = !net.mine && net.host === f.code, r = row(f.name, status(f), ...(here || f.here || !f.online ? [] : [f.realm >= 0 ? btn('Join realm', () => { g.close(); joinRealm(f.realm); }, 'main') : btn('Visit', () => { g.close(); visit(f.code); }, 'main')]), ...(f.online && net.mine && !f.here ? [btn('Invite', (e) => { sendMe({ t: 'invite', code: f.code }); e.currentTarget.textContent = 'Invited'; })] : []), sure('Unfriend', () => sendMe({ t: 'remove', code: f.code })));
     r.classList.toggle('online', f.online); low.append(r);
   }
 }

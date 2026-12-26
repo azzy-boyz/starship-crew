@@ -8,6 +8,8 @@ On a computer: W A S D to walk, Shift to sprint, F or click to zap, H for the ho
 
 Open the game's web page and press **Get the app**. On an iPhone, open it in Safari, tap Share, then **Add to Home Screen**. Installed copies update themselves.
 
-Play with friends: press **C** (or tap **Crew**) to get your crew code and invite link. Or press **Online realms** to board a ship shared with anyone who is online, and fly to worlds together. Nobody sees your real name there, and players can only use set phrases.
+Play with friends: press **C** (or tap **Crew**) to get your crew code and invite link. Or press **Online realms** to board a ship shared with anyone who is online, and fly to worlds together. Nobody sees your real name there. Typed chat in realms is off until you turn it on, and it has a word filter, mute, hide and report.
+
+Press **M** for the map, which shows where your friends are, and **T** to chat. Walk up to someone and press **E** to ask them to be friends.
 
 The code is in `source/`. To rebuild the game, run `npm install` and `npm run site` there, then copy `source/site/` to the top folder.
