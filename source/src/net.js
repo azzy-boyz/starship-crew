@@ -8,7 +8,8 @@ import { BROKERS, ICE } from './config.js';
 import { link } from './mqtt.js';
 
 const ALPHA = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', MAX_CREW = 8, MAX_FRIENDS = 40, MAX_ASKS = 20;
-export const net = { on: false, code: '', friends: [], asks: [], crew: new Map(), mine: true, shipName: '', host: '' };
+export const net = { muted: new Set(), on: false, code: '', friends: [], asks: [], crew: new Map(), mine: true, shipName: '', host: '', realm: -1 };
+export const REALMS = ['Comet', 'Nebula', 'Aurora', 'Meteor', 'Eclipse', 'Quasar'], REALM_MAX = 8;
 export const tidyCode = (s) => s.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
 export const showCode = (c) => c.slice(0, 4) + '-' + c.slice(4);
 
@@ -33,15 +34,20 @@ const tick = () => (clock = Math.max(Date.now(), clock + 1));
 const once = (k) => { if (seen.has(k)) return false; seen.add(k); if (seen.size > 1500) for (const x of [...seen].slice(0, 700)) seen.delete(x); return true; };
 const cleanName = (n) => (typeof n === 'string' ? n.replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14) : '') || 'Crewmate';
 const cleanSuit = (s) => (Number.isInteger(s) && s >= 0 && s < 6 ? s : 0);
-const cleanWorld = (w) => ({ e: Number.isFinite(w?.e) ? w.e : 0, cells: [0, 1, 2].map((i) => (w?.cells?.[i] ? 1 : 0)), powered: w?.powered === true });
+const cleanWorld = (w) => ({ e: Number.isFinite(w?.e) ? w.e : 0, cells: [0, 1, 2].map((i) => (w?.cells?.[i] ? 1 : 0)), powered: w?.powered === true, loc: LOCS.includes(w?.loc) ? w.loc : 'space', ln: Number.isFinite(w?.ln) ? w.ln : 0, flags: Object.fromEntries(Object.keys(w?.flags || {}).filter((k) => FLAG.test(k)).slice(0, 80).map((k) => [k, 1])) });
+const LOCS = ['space', 'verdant'], FLAG = /^[a-z][a-z0-9.]{0,11}$/;
 const pubOk = (p) => typeof p === 'string' && /^[A-Za-z0-9+/]{87}=$/.test(p);
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* kept for this visit only */ } };
+// Strangers never see a typed name. In a realm everyone gets a made-up one.
+const A = ['Cosmic', 'Lunar', 'Solar', 'Brave', 'Lucky', 'Quiet', 'Zippy', 'Sunny', 'Mighty', 'Fuzzy', 'Happy', 'Swift'], B = ['Otter', 'Fox', 'Panda', 'Koala', 'Gecko', 'Puffin', 'Badger', 'Moth', 'Whale', 'Robin', 'Yak', 'Newt'];
+const alias = A[parseInt(id.slice(0, 2), 16) % 12] + ' ' + B[parseInt(id.slice(2, 4), 16) % 12];
+const who = () => (net.realm >= 0 ? { ...my(), n: alias } : my());
 const saveBook = () => { save('starship-crew-friends', book); list(); };
 const my = () => { const p = H.profile(); return { n: cleanName(p.name), s: cleanSuit(p.suit) }; };
 
 const live = {};                                                              // public key -> { at, seen }: friends who are online
 function list() {
-  net.friends = Object.entries(book.friends).map(([p, f]) => ({ code: f.code, name: f.name, online: !!live[p], at: live[p]?.at || '', here: live[p]?.host === me?.code }));
+  net.friends = Object.entries(book.friends).map(([p, f]) => ({ code: f.code, name: f.name, online: !!live[p], at: live[p]?.at || '', realm: live[p]?.realm ?? -1, here: live[p]?.host === me?.code }));
   net.asks = Object.entries(book.asks).map(([, a]) => ({ code: a.code, name: a.name })); H.changed();
 }
 const pubFor = (code, where) => Object.keys(book[where]).find((p) => book[where][p].code === code);
@@ -69,7 +75,7 @@ async function openMail(topic, b) {
     else if (o.st === 'ok') { if (book.sent[pub] || Date.now() - hoping < 600000) befriend(pub, code, name); }
     else if (o.st === 'bye') { delete book.friends[pub]; delete book.asks[pub]; delete live[pub]; saveBook(); }
   } else if (o.t === 'here' && friend) {
-    const was = live[pub]; live[pub] = { at: o.at ? cleanName(o.at) : '', host: typeof o.h === 'string' ? o.h : '', seen: Date.now() }; if (friend.name !== name) { friend.name = name; saveBook(); }
+    const was = live[pub]; live[pub] = { realm: Number.isInteger(o.r) && REALMS[o.r] ? o.r : -1, at: o.at ? cleanName(o.at) : '', host: typeof o.h === 'string' ? o.h : '', seen: Date.now() }; if (friend.name !== name) { friend.name = name; saveBook(); }
     list(); if (!was) { here(pub); if (Date.now() - (met.get(pub) || 0) > 8000) H.online({ code, name }); }
   } else if (o.t === 'gone' && friend) { if (live[pub]) { delete live[pub]; list(); } }
   else if (o.t === 'invite' && friend) H.invited({ code, name });
@@ -82,7 +88,7 @@ async function openMail(topic, b) {
 }
 const met = new Map();                                                         // friends made just now need no "is online" alert
 function befriend(pub, code, name, reply) { met.set(pub, Date.now()); if (!book.friends[pub] && Object.keys(book.friends).length >= MAX_FRIENDS) return H.added('full'); const fresh = !book.friends[pub]; book.friends[pub] = { code, name }; delete book.asks[pub]; delete book.sent[pub]; delete book.blocked[pub]; saveBook(); if (reply) mail(pub, { t: 'rel', st: 'ok', n: my().n }, true); if (fresh) { H.added('friends'); here(pub); } }
-const here = (pub) => mail(pub, { t: 'here', n: my().n, at: net.mine ? '' : net.shipName, h: net.host });
+const here = (pub) => mail(pub, { t: 'here', n: my().n, at: net.mine || net.realm >= 0 ? '' : net.shipName, h: net.realm >= 0 ? '' : net.host, r: net.realm });
 const tellFriends = () => { for (const p in book.friends) here(p); };
 
 // ---------- finding a player by code
@@ -105,9 +111,9 @@ async function setSecret(secret) {
 }
 const newSecret = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 function empty() { for (const [i, p] of net.crew) { closePc(p); H.left(i, p, true); } net.crew.clear(); guests.clear(); }
-async function board(secret, { host, code, name, world }) {
-  if (ship) room({ k: 'bye' }); empty(); net.mine = host === me.pub; net.shipName = name; net.host = code; if (ship?.topic) links.forEach((l) => l.unsub(ship.topic));
-  ship = { host, world, at: 0 }; H.boarded({ mine: net.mine, name, world, crew: [] }, true); await setSecret(secret); H.changed(); tellFriends();
+async function board(secret, { host, code, name, world, realm = -1 }) {
+  if (ship) room({ k: 'bye' }); if (net.realm >= 0) lobbySay(true); empty(); net.realm = realm; net.mine = host === me.pub; net.shipName = name; net.host = code; if (ship?.topic) links.forEach((l) => l.unsub(ship.topic));
+  ship = { host, world, at: 0 }; H.boarded({ mine: net.mine, realm, name, world, crew: [] }, true); await setSecret(secret); H.changed(); tellFriends();
 }
 const goHome = (move) => { if (move || !ship) { const w = cleanWorld(H.ownWorld()); w.e = Date.now(); board(newSecret(), { host: me.pub, code: me.code, name: my().n, world: w }); } };
 function endKnock() { clearInterval(knocking?.timer); knocking = null; }
@@ -127,26 +133,34 @@ function answerKnock(pub, o) {
 const upMask = () => links.reduce((m, l, i) => m | (l.up ? 1 << i : 0), 0);
 async function room(o, only) { const s = ship; if (!s?.key) return; const b = await seal(s.key, { f: id, m: tick(), ...o }); links.forEach((l, i) => { if (only === undefined || i === only) l.pub(s.topic, b); }); }
 function shout(o) { const m = tick(), s = JSON.stringify({ f: id, m, ...o }); for (const p of net.crew.values()) if (p.direct) try { p.dc.send(s); } catch { /* the message servers carry it too */ } room({ ...o, m }); }
-const hello = () => room({ k: 'hi', b: upMask(), h: document.hidden ? 1 : 0, w: ship?.world, ...my() });
+let parting = null, closing = false;                                                            // a goodbye made ready in advance, because a closing page has no time to lock one
+const hello = () => { if (closing) return; const S = ship; if (S?.key) seal(S.key, { f: id, m: tick(), k: 'bye' }).then((b) => { parting = { topic: S.topic, b }; }); return room({ k: 'hi', b: upMask(), h: document.hidden ? 1 : 0, ...(net.realm >= 0 ? {} : { w: ship?.world }), ...who() }); };
 function hear(o, via) {
-  if (!o || typeof o.f !== 'string' || o.f === id || !/^[0-9a-f]{12}$/.test(o.f) || (via && via.id !== o.f) || (o.to && o.to !== id)) return;
+  if (!o || typeof o.f !== 'string' || o.f === id || !/^[0-9a-f]{12}$/.test(o.f) || (via && via.id !== o.f) || (o.to && o.to !== id) || net.muted.has(o.f)) return; const open = net.realm >= 0;
   let p = net.crew.get(o.f);
   if (o.k === 'p') { if (p && (via || !p.direct)) { p.seen = Date.now(); if (Array.isArray(o.p) && o.p.length === 6 && o.p.every((v) => typeof v === 'number' && Math.abs(v) < 1e4)) H.moved([o.f, ...o.p]); } return; }
   if (!once(o.f + o.m)) return;
   if (o.k === 'bye') { if (p) dropCrew(p); return; }
-  if (!p) { if (o.k !== 'hi' || net.crew.size >= MAX_CREW - 1) return; p = { id: o.f, name: cleanName(o.n), suit: cleanSuit(o.s), tries: 0, next: 0, b: 0, seen: Date.now() }; net.crew.set(p.id, p); H.joined(p); H.changed(); hello(); }
+  if (!p) { if (o.k !== 'hi' || net.crew.size >= (open ? 11 : MAX_CREW - 1)) return; p = { id: o.f, name: cleanName(o.n), suit: cleanSuit(o.s), tries: 0, next: 0, b: 0, seen: Date.now() }; net.crew.set(p.id, p); H.joined(p); H.changed(); hello(); }
   p.seen = Date.now();
   if (o.k === 'hi') {
     p.b = o.b | 0; p.hid = !!o.h; const n = cleanName(o.n), s = cleanSuit(o.s); if (n !== p.name || s !== p.suit) { p.name = n; p.suit = s; H.joined(p, true); H.changed(); }
-    const w = cleanWorld(o.w), W = ship.world; if (w.e === W.e && ((w.powered && !W.powered) || w.cells.some((c, i) => c && !W.cells[i]))) { W.powered ||= w.powered; W.cells = W.cells.map((c, i) => c || w.cells[i]); H.event({ t: 'world', world: W }); }
-  } else if (o.k === 'cell' && [0, 1, 2].includes(o.i)) { if (!ship.world.cells[o.i]) { ship.world.cells[o.i] = 1; H.event({ t: 'cell', i: o.i }, p.name); } }
+    if (open || !o.w) return; const w = cleanWorld(o.w), W = ship.world; if (w.e !== W.e) return;
+    if (w.ln > W.ln) { W.ln = w.ln; W.loc = w.loc; H.event({ t: 'arrive', loc: w.loc }); }
+    if (Object.keys(w.flags).some((k) => !W.flags[k])) { Object.assign(W.flags, w.flags); H.event({ t: 'world', world: W }); }
+    if ((w.powered && !W.powered) || w.cells.some((c, i) => c && !W.cells[i])) { W.powered ||= w.powered; W.cells = W.cells.map((c, i) => c || w.cells[i]); H.event({ t: 'world', world: W }); }
+  } else if (o.k === 'flag' && FLAG.test(o.g)) { if (open || !ship.world.flags[o.g]) { if (!open) ship.world.flags[o.g] = 1; H.event({ t: 'flag', k: o.g, id: p.id }, p.name); } }
+  else if (open && !['emote', 'lock', 'note'].includes(o.k)) return;             // no shared ship, friend requests or direct links between strangers
+  else if (o.k === 'note' && Number.isInteger(o.n)) H.event({ t: 'note', n: o.n, id: p.id }, p.name);
+  else if (o.k === 'jump' && LOCS.includes(o.loc) && o.ln > ship.world.ln) { ship.world.ln = o.ln; ship.world.loc = o.loc; H.event({ t: 'jump', to: o.loc }, p.name); }
+  else if (o.k === 'cell' && [0, 1, 2].includes(o.i)) { if (!ship.world.cells[o.i]) { ship.world.cells[o.i] = 1; H.event({ t: 'cell', i: o.i }, p.name); } }
   else if (o.k === 'power') { if (!ship.world.powered) { ship.world.powered = true; ship.world.cells = [1, 1, 1]; H.event({ t: 'power' }, p.name); } }
   else if (o.k === 'lock' && (o.to2 === 'in' || o.to2 === 'out')) H.event({ t: 'lock', to: o.to2 }, p.name);
   else if (o.k === 'emote' && Number.isInteger(o.e) && o.e >= 0 && o.e < 6) H.event({ t: 'emote', id: p.id, k: o.e }, p.name);
   else if (o.k === 'befriend' && pubOk(o.u)) codeOf(o.u).then((code) => { if (book.blocked[o.u] || o.u === me.pub) return; if (book.friends[o.u] || book.sent[o.u]) befriend(o.u, code, p.name, true); else if (!book.asks[o.u] && Object.keys(book.asks).length < MAX_ASKS) { book.asks[o.u] = { code, name: p.name }; saveBook(); H.asked({ code, name: p.name }); } }).catch(() => {});
   else if (o.k === 'offer') answer(p, o); else if (o.k === 'answer' && p.pc && o.n === p.n) p.pc.setRemoteDescription({ type: 'answer', sdp: String(o.s) }).catch(() => {});
 }
-function dropCrew(p) { closePc(p); net.crew.delete(p.id); H.left(p.id, p); H.changed(); }
+function dropCrew(p, quiet) { closePc(p); net.crew.delete(p.id); H.left(p.id, p, quiet); H.changed(); }
 
 // ---------- straight connections, for smooth movement
 function closePc(p) { const c = p.pc; p.pc = p.dc = null; p.direct = false; if (c) { c.onconnectionstatechange = null; try { c.close(); } catch { /* closed */ } } }
@@ -169,10 +183,12 @@ export function sendCrew(o) {
     const t = Date.now(); if (any && t - far > 190) { far = t; const both = upMask() & need; room({ k: 'p', p: o }, both ? 31 - Math.clz32(both & -both) : undefined); } return;
   }
   const w = ship.world;
-  if (o.t === 'cell') { w.cells[o.i] = 1; shout({ k: 'cell', i: o.i }); } else if (o.t === 'power') { w.powered = true; w.cells = [1, 1, 1]; shout({ k: 'power' }); }
+  if (o.t === 'flag') { w.flags[o.k] = 1; shout({ k: 'flag', g: o.k }); } else if (o.t === 'note') shout({ k: 'note', n: o.n }); else if (net.realm >= 0 && !['emote', 'lock'].includes(o.t)) return;
+  else if (o.t === 'jump') { w.loc = o.to; w.ln++; shout({ k: 'jump', loc: w.loc, ln: w.ln }); }
+  else if (o.t === 'cell') { w.cells[o.i] = 1; shout({ k: 'cell', i: o.i }); } else if (o.t === 'power') { w.powered = true; w.cells = [1, 1, 1]; shout({ k: 'power' }); }
   else if (o.t === 'lock') shout({ k: 'lock', to2: o.to }); else if (o.t === 'emote') shout({ k: 'emote', e: o.k });
   else if (o.t === 'befriend') { room({ k: 'befriend', to: o.id, u: me.pub }); toSent(o.id); }
-  else if (o.t === 'reset' && net.mine) { ship.world = { e: Date.now(), cells: [0, 0, 0], powered: false }; for (const p of guests.keys()) mail(p, { t: 'world', world: ship.world }); }
+  else if (o.t === 'reset' && net.mine) { ship.world = cleanWorld({ e: Date.now() }); for (const p of guests.keys()) mail(p, { t: 'world', world: ship.world }); }
   else if (o.t === 'kick' && net.mine) { const p = net.crew.get(o.id); if (p) kick(p); }
 }
 // We asked someone on board without knowing their key yet, so remember to accept whoever answers.
@@ -190,6 +206,18 @@ export async function sendMe(o) {
   else if (o.t === 'remove' && fr) { delete book.friends[fr]; delete live[fr]; saveBook(); mail(fr, { t: 'rel', st: 'bye' }, true); } else if (o.t === 'invite' && fr) mail(fr, { t: 'invite', n: my().n });
 }
 
+// ---------- realms: open places anyone can join. Nobody hosts them, so they carry on whoever leaves.
+const lobby = new Map(), LOBBY = 'starship-crew/lobby/2'; let watching = 0;
+const lobbySay = (gone) => { const b = te.encode(JSON.stringify({ f: id, r: gone ? -1 : net.realm })); links.forEach((l) => l.pub(LOBBY, b)); };
+function lobbyHear(b) { if (b.length > 60) return; try { const o = JSON.parse(td.decode(b)); if (!/^[0-9a-f]{12}$/.test(o.f) || lobby.size > 400) return; if (REALMS[o.r]) lobby.set(o.f, { r: o.r, t: Date.now() }); else lobby.delete(o.f); H.changed(); } catch { /* not ours */ } }
+export const watchRealms = (on) => { watching = on; links.forEach((l) => (on ? l.sub(LOBBY) : l.unsub(LOBBY))); };
+export const realmCount = (r) => { let n = 0; for (const x of lobby.values()) if (x.r === r) n++; return n; };
+export async function joinRealm(r) {
+  if (!net.on || !REALMS[r]) return; if (r !== net.realm && realmCount(r) >= REALM_MAX) return H.refused('full'); endKnock();
+  await board(hex(await sha('starship-open-realm-2', String(r))), { host: 'realm', code: 'realm' + r, name: REALMS[r], world: cleanWorld({ loc: 'verdant' }), realm: r }); lobbySay();
+}
+export function mute(i) { net.muted.add(i); const p = net.crew.get(i); if (p) dropCrew(p, true); }
+
 export async function connect(hooks) {
   H = hooks; if (started) return; started = true;
   try {
@@ -198,18 +226,19 @@ export async function connect(hooks) {
     me = { pub, priv: await crypto.subtle.importKey('jwk', { ...j, ext: true }, EC, false, ['deriveBits']), code: await codeOf(pub) };
   } catch { return; }
   book = { ...book, ...(load('starship-crew-friends') || {}) }; net.code = me.code; const box = (await topicOf('box', un64(me.pub))) + '/';
-  const got = (t, b) => { if (t.startsWith(box)) openMail(t, b); else if (cards.has(t)) cards.get(t)(b); else if (ship && t === ship.topic && b.length > 30 && b.length < 9000) { const s = ship; unseal(s.key, b).then((o) => { if (ship === s) hear(o); }); } };
+  const got = (t, b) => { if (t === LOBBY) lobbyHear(b); else if (t.startsWith(box)) openMail(t, b); else if (cards.has(t)) cards.get(t)(b); else if (ship && t === ship.topic && b.length > 30 && b.length < 9000) { const s = ship; unseal(s.key, b).then((o) => { if (ship === s) hear(o); }); } };
   let greet; const changed = () => {
     net.on = links.some((l) => l.up); H.changed(); if (!net.on) return;
     if (!ship) goHome(false); clearTimeout(greet); greet = setTimeout(() => { showCard(); tellFriends(); hello(); for (const p in book.sent) mail(p, { t: 'rel', st: 'ask', n: my().n }, true); if (visit.next) { const c = visit.next; visit.next = ''; visit(c); } }, 250);
   };
-  links = BROKERS.map((url) => link(url, got, changed)); links.forEach((l) => l.sub(box + '+')); list();
+  links = BROKERS.map((url) => link(url, got, changed)); links.forEach((l) => l.sub(box + '+')); if (watching) watchRealms(true); list();
   let n = 0; setInterval(() => {
     n++; if (!net.on) return; const t = Date.now();
-    for (const p of [...net.crew.values()]) { if (t - p.seen > (p.hid ? 100000 : 17000)) dropCrew(p); else if (!p.direct && window.RTCPeerConnection && id < p.id && t > p.next && p.tries < 6) offer(p); }
-    if (net.crew.size && n % 4 === 0) hello(); if (n % 25 === 0) tellFriends();
+    for (const p of [...net.crew.values()]) { if (t - p.seen > (p.hid ? 100000 : 17000)) dropCrew(p); else if (net.realm < 0 && !p.direct && window.RTCPeerConnection && id < p.id && t > p.next && p.tries < 6) offer(p); }
+    if (n % 4 === 0 && (net.crew.size || net.realm >= 0)) hello(); if (net.realm >= 0 && n % 4 === 1) lobbySay();
+    for (const [f, x] of lobby) if (t - x.t > 13000) lobby.delete(f); if (n % 25 === 0) tellFriends();
     for (const p in live) if (t - live[p].seen > 80000) { delete live[p]; list(); }
   }, 1000);
-  document.addEventListener('visibilitychange', () => { if (net.on) { hello(); if (!document.hidden) tellFriends(); } });
-  addEventListener('pagehide', () => { if (!net.on) return; room({ k: 'bye' }); for (const p in book.friends) mail(p, { t: 'gone' }); });
+  document.addEventListener('visibilitychange', () => { if (net.on && !closing) { hello(); if (!document.hidden) tellFriends(); } });
+  addEventListener('pageshow', () => { closing = false; }); addEventListener('pagehide', () => { if (!net.on) return; closing = true; if (parting && parting.topic === ship?.topic) links.forEach((l) => l.pub(parting.topic, parting.b)); else room({ k: 'bye' }); if (net.realm >= 0) lobbySay(true); for (const p in book.friends) mail(p, { t: 'gone' }); });
 }

@@ -62,7 +62,7 @@ select{background:var(--mid);border:0;border-radius:10px;padding:10px;width:100%
 #bcrew{right:150px;top:16px;width:66px;height:48px}
 #namebox{grid-template-columns:auto 1fr;margin-bottom:16px;max-width:340px}#crewkey{display:contents}
 input:not([type=range]){font:inherit;font-size:17px;color:inherit;background:#120b30b0;border:2px solid #6354b8;border-radius:10px;padding:9px 12px;width:100%;user-select:text;-webkit-user-select:text;touch-action:auto}input::placeholder{color:#a99bd6}
-#panel.crew .card{width:min(540px,100%)}h3{font-size:18px;margin:20px 0 8px}
+.realmbtn{margin:0 0 16px}#panel.crew .card{width:min(540px,100%)}h3{font-size:18px;margin:20px 0 8px}
 .shouts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}.shouts button{padding:8px;font-size:15px}
 .mycode{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:8px}.mycode strong{font-size:24px;letter-spacing:.04em;user-select:text;-webkit-user-select:text}.mycode button{margin-left:auto}
 .codeform{display:grid;grid-template-columns:1fr auto auto;gap:8px}.codeform input{text-transform:uppercase}.codeform input::placeholder{text-transform:none}.codeform button,.person button{padding:8px 14px;font-size:16px;min-height:44px}
@@ -77,7 +77,7 @@ input:not([type=range]){font:inherit;font-size:17px;color:inherit;background:#12
 #touch #buse{right:108px;bottom:62px;background:var(--hot);color:#2a0f1c;font-weight:700}
 #bview{right:78px;top:16px;width:64px;height:48px}#bpause{right:16px;top:16px;width:54px;height:48px}
 @media(max-width:600px){.codeform{grid-template-columns:1fr 1fr}.codeform input{grid-column:1/-1}.shouts{grid-template-columns:1fr 1fr}#menu{align-items:flex-end;background:linear-gradient(0deg,#120b30f2,#120b3000 75%);padding:22px 22px 30px}#info{max-width:calc(100vw - 250px)}#room{font-size:21px}#goal{font-size:15px}#toast{bottom:27%}#panel.side{align-items:flex-end;justify-content:center;padding:16px}}
-@media(max-height:480px){#menu p{font-size:16px;margin-bottom:12px}.keys{margin-top:12px;font-size:14px}h1{font-size:46px}.card{padding:16px 20px}#goal{font-size:14px}#toast{bottom:6%;font-size:17px;max-width:48vw}}
+@media(max-height:480px){.worlds{grid-template-columns:1fr 1fr;margin-bottom:8px}.world{padding:6px 12px;gap:10px}.card .info,.card .note{margin:6px 0}#menu p{font-size:16px;margin-bottom:12px}.keys{margin-top:12px;font-size:14px}h1{font-size:46px}.card{padding:16px 20px}#goal{font-size:14px}#toast{bottom:6%;font-size:17px;max-width:48vw}}
 </style>
 </head>
 <body>
@@ -97,7 +97,7 @@ input:not([type=range]){font:inherit;font-size:17px;color:inherit;background:#12
 <div id="menu" hidden><div>
   <h1>Starship Crew</h1>
   <p>Your ship has gone dark in the middle of nowhere. Get up, look around and bring it back to life.</p>
-  <label id="namebox" hidden>Your name<input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Crewmate"></label><div class="row"><button id="start" class="main">Wake up</button><button id="getapp" hidden>Get the app</button></div>
+  <label id="namebox" hidden>Your name<input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Crewmate"></label><div class="row"><button id="start" class="main">Wake up</button><button id="realms" hidden>Online realms</button><button id="getapp" hidden>Get the app</button></div>
   <dl class="keys pc"><dt>W A S D</dt><dd>Walk (hold Shift to run)</dd><dt>Mouse</dt><dd>Look around</dd><dt>E or click</dt><dd>Use things</dd><dt>Space</dt><dd>Jump</dd><dt>V</dt><dd>See your astronaut</dd><div id="crewkey" hidden><dt>C</dt><dd>Crew and friends</dd></div></dl>
   <dl class="keys mob"><dt>Left thumb</dt><dd>Walk (push far to run)</dd><dt>Right thumb</dt><dd>Look around</dd></dl>
 </div></div>

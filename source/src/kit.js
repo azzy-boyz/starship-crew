@@ -181,8 +181,8 @@ export class Room {
       return finish(p.g, C);
     });
     const group = new THREE.Group();
-    this.mat = new THREE.MeshBasicMaterial({ vertexColors: true });
-    this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    this.mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+    this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
     group.add(new THREE.Mesh(mergeGeometries(geos), this.mat));
     if (glow.length) group.add(new THREE.Mesh(mergeGeometries(glow), this.glowMat));
     this.parts = this.glow = null; this.group = group;
