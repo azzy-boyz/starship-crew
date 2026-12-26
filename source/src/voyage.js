@@ -99,7 +99,7 @@ export function tick(dt, T, eye, dir, px) {
     const j = S.jump; j.t += dt; S.shake = Math.max(S.shake, j.t < 3 ? j.t * 0.06 : 0.07); const c = 3 - Math.floor(j.t); if (c !== j.n && c > 0 && j.t > 0.8) { j.n = c; sfx.click(); G.toast(`Jump in ${c}`); }
     if (j.t > 3 && !j.go) { j.go = true; blink(); place(); G.toast('Watch the windows!'); setTimeout(() => { if (j.to !== 'space' && G.S.jump === j) { build(j.to); V.group.visible = false; } }, 900); }
     warp.material.uniforms.t.value = j.t; warp.material.uniforms.k.value = Math.min(1, Math.max(0, (j.t - 3) * 0.8)) * (j.t > 9 ? Math.max(0, 10 - j.t) : 1);
-    if (j.t > 10) { const loc = j.to; blink(); arrive(loc); S.shake = 0.7; sfx.arrive(); G.toast(loc === 'space' ? 'Back in open space.' : loc === 'echo' ? 'The jump ends. Outside, very close, is another ship.' : `You have landed on ${LABEL[loc]}. Go out through the Airlock.`); }
+    if (j.t > 10) { const loc = j.to; blink(); arrive(loc); S.shake = 0.7; sfx.arrive(); G.toast(loc === 'space' ? 'Back in open space.' : loc === 'echo' ? 'The jump ends. Outside, very close, is another ship.' : loc === 'home' ? 'Welcome to Wobbleton! Your ship is right behind you.' : `You have landed on ${LABEL[loc]}. Go out through the Airlock.`); if (loc === 'home') goOut(true); }
   }
   if (!V?.group.visible) return; V.update(dt, T, has, eye, S.out, px, P); if (!S.out) return;
   const name = V.region(P.pos.x, P.pos.z, P.pos.y); if (name !== zoneName) { zoneName = name; S.room = ''; G.$('room').textContent = name; }

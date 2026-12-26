@@ -92,7 +92,7 @@ input:not([type=range]){font:inherit;font-size:17px;color:inherit;background:#12
 @media(max-width:600px){#task{top:206px;font-size:22px}#foe{left:50%;right:auto;top:242px;transform:translateX(-50%);width:60vw}}
 #menu{overflow:auto}#menu>div{margin:auto 0}@media(max-width:600px){#menu>div{margin:auto 0 0}}@media(max-height:480px){#menu .keys.pc{display:none}}
 #mini{position:absolute;right:22px;top:18px;width:150px;height:150px;border-radius:50%;background:#120b30b0;border:3px solid #6354b8}#pins div{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;background:#241c4dc0;border-radius:9px;padding:2px 9px;font-size:14px;font-weight:700;white-space:nowrap;text-shadow:none}#pins i{width:11px;height:11px;border-radius:50%}
-.bigmap{display:block;width:min(100%,56vh);margin:0 auto 12px;border-radius:14px;background:#120b30}#panel.map .card{width:min(560px,100%)}
+.bigmap{display:block;width:min(100%,56vh);margin:0 auto 12px;border-radius:14px;background:#120b30}#panel.map .card{width:min(560px,100%)}#panel.map .wide{margin:0 0 12px}
 #chat{position:absolute;left:22px;bottom:18px;width:min(380px,40vw);pointer-events:none;font-size:16px;line-height:1.35}#chatlog{max-height:150px;overflow:hidden}#chatlog p{margin:3px 0 0;overflow-wrap:anywhere;background:#120b3090;border-radius:8px;padding:3px 9px;width:fit-content;max-width:100%;box-sizing:border-box;transition:opacity .5s}#chatlog p.old{opacity:0}#chatlog b{color:var(--sky)}#chatlog i{font-style:normal;color:#c9bdf0;font-size:14px}#chatlog .dm b{color:#ff9fd0}
 #chat.open{pointer-events:auto;background:#241c4df2;border-radius:14px;padding:10px;text-shadow:none;z-index:3}#chat.open #chatlog{max-height:220px;overflow:auto;touch-action:pan-y}#chat.open p{opacity:1!important}#chatform{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-top:8px}#chatform[hidden]{display:none}#chatto{grid-column:1/-1;font-size:15px;padding:8px}#chatform button{padding:8px 14px;min-height:44px;font-size:16px}
 #ask{position:absolute;right:22px;top:50%;transform:translateY(-50%);width:min(290px,70vw);background:var(--deep);border-radius:16px;padding:14px 16px;pointer-events:auto;text-shadow:none;line-height:1.3}#ask b{display:block;font-size:18px}#ask p{margin:4px 0 10px;font-size:14px;color:#c9bdf0}#ask div{display:flex;gap:8px}#ask button{flex:1;padding:8px}#ask kbd{font:inherit;opacity:.7;margin-left:6px}
@@ -134,7 +134,7 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--hot);justify-self
 <div id="menu" hidden><div>
   <h1>Starship Crew</h1>
   <p>Your ship has gone dark in the middle of nowhere. Get up, look around and bring it back to life.</p>
-  <label id="namebox" hidden>Your name<input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Crewmate"></label><div class="row"><button id="start" class="main">Wake up</button><button id="realms" hidden>Online realms</button><button id="getapp" hidden>Get the app</button></div>
+  <label id="namebox" hidden>Your name<input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Crewmate"></label><div class="row"><button id="start" class="main">Wake up</button><button id="home">Go to Wobbleton</button><button id="realms" hidden>Online realms</button><button id="getapp" hidden>Get the app</button></div>
   <dl class="keys pc"><dt>W A S D</dt><dd>Walk (hold Shift to sprint)</dd><dt>Mouse</dt><dd>Look around</dd><dt>E</dt><dd>Use things</dd><dt>Click or F</dt><dd>Fire your zapper</dd><dt>Space</dt><dd>Jump</dd><dt>H</dt><dd>Hoverboard, on worlds</dd><dt>R, G, X</dt><dd>Bonk, pick up and throw, flop</dd><dt>J</dt><dd>Silly things to do</dd><dt>V, B</dt><dd>See your astronaut, dance</dd><dt>M</dt><dd>Map</dd><div id="crewkey" hidden><dt>T</dt><dd>Chat</dd><dt>C</dt><dd>Crew and friends</dd></div></dl>
   <dl class="keys mob"><dt>Left thumb</dt><dd>Walk (tap Sprint to run)</dd><dt>Right thumb</dt><dd>Look around</dd></dl>
   <div id="ver"></div>
@@ -145,7 +145,7 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--hot);justify-self
   <label>Volume<input id="vol" type="range" min="0" max="1" step="0.05"></label>
   <label>Graphics<select id="gfx"><option value="high">High (glow)</option><option value="low">Fast</option></select></label>
   <label>Others can bonk me<input id="nobonk" type="checkbox"></label>
-  <div class="row"><button id="resume" class="main">Keep playing</button><button id="silly">Silly things to do</button><button id="full">Full screen</button><button id="restart">Start over</button></div>
+  <div class="row"><button id="resume" class="main">Keep playing</button><button id="phome">Go to Wobbleton</button><button id="silly">Silly things to do</button><button id="full">Full screen</button><button id="restart">Start over</button></div>
 </div></div>
 <div id="panel" hidden><div class="card"><h2 id="paneltitle"></h2><div id="panelbody"></div><div class="row"><button id="close" class="main">Close</button></div></div></div>
 <div id="load"><h2>Starship Crew</h2><div id="track"><div id="bar"></div></div><div id="loadtext">Loading</div></div>

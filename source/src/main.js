@@ -158,7 +158,7 @@ const keys = {}, stick = { x: 0, y: 0 };
 
 function objective() {
   const left = dyn.cells.filter((c) => !c.got).map((c) => rooms[c.room].name);
-  $('goal').textContent = W.powered ? (save.mapped || W.loc !== 'space' || net.realm >= 0 ? goal() : 'Power is back! Use the star map on the Bridge.')
+  $('goal').textContent = W.powered || S.out ? (save.mapped || W.loc !== 'space' || net.realm >= 0 ? goal() : 'Power is back! Use the star map on the Bridge.')
     : S.cells < 3 ? `The power is out. Find 3 power cells (${S.cells} of 3). Look in: ${left.join(', ')}.` : 'Put the power cells into the reactor in the Engine Room.';
 }
 let toastT;
@@ -282,7 +282,7 @@ let jumpTap = false;
 let jumpHeld = false; $('bjump').onpointerdown = (e) => { e.preventDefault(); jumpTap = jumpHeld = true; }; $('bjump').onpointerup = $('bjump').onpointercancel = $('bjump').onpointerleave = () => { jumpHeld = false; };
 $('bzap').onpointerdown = (e) => { e.preventDefault(); fire = true; }; $('bzap').onpointerup = $('bzap').onpointercancel = $('bzap').onpointerleave = () => { fire = false; };
 $('brun').onpointerdown = (e) => { e.preventDefault(); sprintOn = !sprintOn; $('brun').classList.toggle('sel', sprintOn); sfx.click(); }; $('bboard').onclick = () => setBoard(!P.board, true); $('buse').onclick = use; $('bview').onclick = view; $('bbonk').onpointerdown = (e) => { e.preventDefault(); bonk(); }; $('bgrab').onpointerdown = (e) => { e.preventDefault(); grabIt(); }; $('bflop').onpointerdown = (e) => { e.preventDefault(); limp(); }; $('silly').onclick = () => { play(); mischief.panel(); }; $('nobonk').checked = !save.nobonk; $('nobonk').onchange = (e) => { save.nobonk = !e.target.checked; store(); }; $('bcrew').onclick = () => openCrew(); $('bmap').onclick = () => openMap(); $('bchat').onclick = () => openChat(); $('bpause').onclick = pause;
-$('start').onclick = () => { if (ONLINE) { save.name = $('name').value.trim().slice(0, 14); store(); connect(online); } play(); if (!W.powered && !W.quiet && !$('start').dataset.join) toast('You wake up. It is dark, and the ship is silent.'); }; $('realms').onclick = () => { $('start').onclick(); openRealms(); }; $('resume').onclick = play; $('close').onclick = closePanel;
+$('start').onclick = () => { if (ONLINE) { save.name = $('name').value.trim().slice(0, 14); store(); connect(online); } play(); if (!W.powered && !W.quiet && !$('start').dataset.join) toast('You wake up. It is dark, and the ship is silent.'); }; $('realms').onclick = () => { $('start').onclick(); openRealms(); }; $('resume').onclick = play; $('home').onclick = () => { $('start').onclick(); goHome(); }; $('phome').onclick = goHome; $('close').onclick = closePanel;
 $('restart').onclick = () => {
   if (!net.mine) { toast('You can only restart your own ship.'); return play(); }
   W.powered = save.mapped = false; W.cells = [0, 0, 0]; W.flags = {}; W.loc = 'space'; S.jump = null; S.out = false; keep(); sendCrew({ t: 'reset' }); P.pos.set(-7.2, 0, -11.9); P.yaw = -1.9; S.seat = null; S.room = ''; showWorld(); play();
@@ -304,7 +304,15 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(set
 const sendProfile = () => { const p = { t: 'profile', name: save.name, suit: save.suit, board: save.board, gun: save.gun }; sendMe(p); sendCrew(p); };
 function openRealms() { panel('Online realms', (b) => realmPanel(b, { toast, close: closePanel })); $('panel').className = 'crew'; watchRealms(true); }
 function openCrew() { panel(net.realm >= 0 ? `${REALMS[net.realm]} realm` : 'Your crew', (b) => { if (net.crew.size) { const s = el('div', '', 'shouts'); EMOTES.forEach((t, i) => { const k = el('button', t); k.onclick = () => { shout(i); closePanel(); }; s.append(k); }); b.append(s); } crewPanel(b, { toast, close: closePanel, chatOn, setChat, realms: () => { closeCrew(); openRealms(); } }); }); $('panel').className = 'crew'; $('news').hidden = true; }
-function openMap() { if (S.mode !== 'play') return; panel(S.out ? 'Map' : 'Map of the ship', (b) => mapPanel(b, (box) => { if (ONLINE) peopleList(box, { where: whereIs, close: closePanel }); })); $('panel').className = 'map'; }
+// The quick way to Wobbleton, from the menu, the pause menu or the map. It works even before the ship has power.
+function goHome() {
+  if (S.mode === 'panel') closePanel(); if (S.mode !== 'play') play(); if (S.jump || S.leave) return toast('The ship is already on its way somewhere.');
+  if (W.loc === 'home') { if (!S.out) goOut(); return; }
+  if (net.crew.size) return askJump('home');
+  if (S.out) goIn(true); sendCrew({ t: 'jump', to: 'home' }); arrive('home'); goOut(); sfx.arrive(); toast('Welcome to Wobbleton! Your ship is right behind you.');
+}
+const homeButton = () => { const b = el('button', 'Go to Wobbleton', 'main wide'); b.onclick = goHome; return b; };
+function openMap() { if (S.mode !== 'play') return; panel(S.out ? 'Map' : 'Map of the ship', (b) => { if (W.loc !== 'home' || !S.out) b.append(homeButton()); mapPanel(b, (box) => { if (ONLINE) peopleList(box, { where: whereIs, close: closePanel }); }); }); $('panel').className = 'map'; }
 let shoutT = 0;
 function shout(k) { if (!net.crew.size) return; const n = performance.now(); if (n - shoutT < 700) return; shoutT = n; sendCrew({ t: 'emote', k }); if (k === 0) avatar.wave(); sfx.click(); toast(`You: ${EMOTES[k]}`); }
 let shareT = 0, locT = 0, lastPos = '', lastSent = 0;
@@ -490,7 +498,7 @@ async function boot() {
   for (const [i, r] of list.entries()) { await bar(0.3 + (0.65 * i) / list.length, `Lighting the ${r.name}`); inside.add(r.bake()); }
   buildDoors(); buildProps(); avatar = makeAvatar(0); G = { $, S, P, W, scene, space, stars, hull, inside, people, sky: scene.background, isTouch, thing, toast, log, setFlag, keep, objective, unlock: () => { save.gold = true; store(); }, finale, mapped: () => save.mapped, cam, eye, dir, keys, save, store, panel, closePanel, el, avatar, colliders, rooms, spots, solids, setBoard, dance, firing, goOut, world, roomAt, stick, hud, play, openCrew, sprint: () => sprintK, bob: () => bob, suit: () => SUITS[save.suit].c, targets: getTargets, stuff: () => world()?.stuff, loot: Action.loot, hurtFoe, sendProfile, wardrobe, addDust: Action.addDust, heal: Action.heal, tell: (a) => sendCrew({ t: 'act', a }), wantJump: () => !!(keys.Space || jumpHeld) }; mischief.setupMischief(G); setupVoyage(G); setupAction(G); avatar.zap.userData.level(up('zap')); setupFoes(G, Action); setupFlop(G); setupShop(G); setupShip(G); setupMap(G); setupChat(G);
   inside.traverse((o) => { if (o.material && 'fog' in o.material) o.material.fog = false; }); people.add(avatar.group); wireUp(); if (W.powered) powerUp(true); showWorld(true); setupOnline(); setupGraphics();
-  S.mode = 'menu'; $('load').hidden = true; $('menu').hidden = false; $('start').textContent = $('start').dataset.join ? 'Join the ship' : W.powered ? 'Continue' : 'Wake up'; $('start').focus();
+  S.mode = 'menu'; $('load').hidden = true; $('menu').hidden = false; $('start').textContent = $('start').dataset.join ? 'Join the ship' : W.powered ? 'Continue' : 'Wake up'; $('home').hidden = !!$('start').dataset.join; $('start').focus();
   setupInstall({ button: $('getapp'), howTo, toast, canReload: () => S.mode === 'menu' || S.mode === 'load' });
   $("vig").hidden = false; document.body.classList.toggle('touch', isTouch);
   if (TEST) window.game = { bonk, limp, grabIt, mischief, wardrobe, openMap, openChat, cam, has, setFlag, askJump, goOut, goIn, world, joinRealm, openRealms, scene, net, others, W, openCrew, shout, S, P, step, render, play, use, things, rooms, colliders, doors, keys, renderer, G, Action, setBoard, dance, sprintTap: () => { sprintOn = !sprintOn; }, powerUp, save, hits, near: () => near, stick, setupGraphics }; else requestAnimationFrame((t) => { last = t; loop(t); });
