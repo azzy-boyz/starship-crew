@@ -1,7 +1,7 @@
 // The Unknown Signal: a floor of stars, and a ship that looks exactly like ours. Its flags start with "e."
 import * as THREE from 'three';
 import { makeLand, GROUND, far, paint, cyl, ball, box, hash } from './land.js';
-import { makeHull } from './space.js';
+import { makeHull } from './hull.js';
 import { makeAvatar } from './avatar.js';
 
 const FOG = ['#1c1244', 0.0085], BOX = [62, 0], TWIN = [112, 0], TONES = [[196, '#ffd166'], [185, '#58b8ff'], [233, '#ff7a8a'], [175, '#7dffb0']];
@@ -10,7 +10,7 @@ export function makeEcho(low) {
   const { group, solid, prop, lamp, glow, beam, plant, scatter, base } = L;
   const shard = [[], [paint(new THREE.OctahedronGeometry(0.5), '#8a7aff', 0.9, [0, 2.4, 0], null, [0.7, 1.6, 0.7]), paint(ball(0.09, 0), '#ffffff', 1.5, [0.7, 1.2, 0])]]; const shards = scatter(120, 3, 0.7, 2.4); plant(shard, shards); for (const [x, z, s] of shards) lamp(x, z, '#7a6aff', 7 * s, 0.7);
   plant([[], [paint(ball(0.07, 0), '#ffffff', 1.3, [0, 0.12, 0])]], scatter(low ? 500 : 1400, 0.3, 0.6, 2.2), true);
-  const twin = makeHull(); twin.position.set(TWIN[0], 0, TWIN[1]); twin.rotation.y = Math.PI; group.add(twin); solid(TWIN[0], GROUND + 3.4, TWIN[1] + 5, 22, 14, 72); const lit = []; twin.traverse((o) => { if (o.material?.isMeshBasicMaterial) { o.material = o.material.clone(); lit.push([o.material, o.material.color.clone()]); } });
+  const twin = makeHull(true); twin.userData.tick(0, true); twin.position.set(TWIN[0], 0, TWIN[1]); twin.rotation.y = Math.PI; group.add(twin); solid(TWIN[0], GROUND + 3.4, TWIN[1] + 4, 24, 14, 100); const lit = []; twin.traverse((o) => { if (o.material?.isMeshBasicMaterial) { o.material = o.material.clone(); lit.push([o.material, o.material.color.clone()]); } });
   for (const [x, z] of [[-7, -24], [7, -24], [-9, 20], [9, 20]]) { prop([paint(cyl(0.5, 0.7, 6, 7), '#6d6a92', 1, [0, 3, 0]), paint(cyl(1.8, 2.1, 0.4, 9), '#37345a', 1, [0, 0.2, 0])], [], TWIN[0] + x, GROUND, z); solid(TWIN[0] + x, GROUND, z, 1.5, 5, 1.5); }
   // the music box and its four pillars
   prop([paint(cyl(2.6, 3, 0.4, 12), '#5a5296', 1, [0, 0.1, 0]), paint(box(2.2, 1.2, 1.6), '#2c2550', 1, [0, 0.9, 0]), paint(box(2.3, 0.12, 1.7), '#8a7ad8', 1, [0, 1.5, 0]), paint(box(2.2, 1.4, 0.14), '#3a3268', 1, [0, 2.1, 0.85], [0.35, 0, 0])], [paint(box(1.6, 0.08, 0.08), '#ffd890', 1.6, [0, 1.6, -0.3])], BOX[0], GROUND, BOX[1]); solid(BOX[0], GROUND, BOX[1], 2.4, 1.6, 2); lamp(BOX[0], BOX[1], '#ffd890', 14, 1.2);

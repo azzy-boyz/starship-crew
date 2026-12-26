@@ -1,4 +1,4 @@
-// Everything outside the windows: sky, stars, planets, and the ship's hull for the title screen.
+// Everything outside the windows: sky, stars and planets.
 import * as THREE from 'three';
 
 export const SUN = new THREE.Vector3(0.1, 0.42, 0.85).normalize();
@@ -121,52 +121,9 @@ export function makeSpace(low) {
   for (let i = 0; i < 70; i++) {
     const s = 0.6 + Math.pow(Math.random(), 3) * 4.5;
     q.setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, 0));
-    m.compose(new THREE.Vector3(-55 - Math.random() * 90, -30 + Math.random() * 46, -100 + Math.random() * 200), q, new THREE.Vector3(s, s * 0.8, s * 1.1)); rocks.setMatrixAt(i, m);
+    m.compose(new THREE.Vector3(-78 - Math.random() * 90, -30 + Math.random() * 46, -100 + Math.random() * 200), q, new THREE.Vector3(s, s * 0.8, s * 1.1)); rocks.setMatrixAt(i, m);
   }
   rocks.frustumCulled = false; g.add(rocks);
   g.userData = { home, giant, moon, rocks };
-  return g;
-}
-
-export function makeHull() {
-  const g = new THREE.Group();
-  const M = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
-  const white = M('#e6e4f2'), grey = M('#6d6a92'), dark = M('#37345a'), coral = M('#ff6f52');
-  const glow = (c, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
-  const lit = glow('#ffdca0', 1.8), cyan = glow('#4fd8ff', 1.8), hot = glow('#7fc8ff', 3);
-  const put = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
-  // tapered block: front and back cross-sections [halfwidth, halfheight, y]
-  const loft = (secs, m) => {
-    const P = [], pt = (s, i) => { const [z, w, h, y = 0, b = 0.45] = s; const c = [[-w, -h * b], [-w, h * b], [-w * 0.62, h], [w * 0.62, h], [w, h * b], [w, -h * b], [w * 0.62, -h], [-w * 0.62, -h]][i % 8]; return [c[0], c[1] + y, z]; };
-    for (let s = 0; s < secs.length - 1; s++) for (let i = 0; i < 8; i++) P.push(...pt(secs[s], i), ...pt(secs[s], i + 1), ...pt(secs[s + 1], i + 1), ...pt(secs[s], i), ...pt(secs[s + 1], i + 1), ...pt(secs[s + 1], i));
-    for (const [s, f] of [[secs[0], 0], [secs[secs.length - 1], 1]]) for (let i = 1; i < 7; i++) P.push(...pt(s, 0), ...(f ? pt(s, i) : pt(s, i + 1)), ...(f ? pt(s, i + 1) : pt(s, i)));
-    const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); b.computeVertexNormals();
-    const mm = m.clone(); mm.side = THREE.DoubleSide; const o = new THREE.Mesh(b, mm); g.add(o); return o;
-  };
-  loft([[-44, 2.5, 1.0, 0.4], [-36, 7, 2.8, 1], [-24, 10, 4.6, 1.6], [-16, 9, 4.2, 1.4], [10, 13, 5, 1.2], [26, 11, 5, 1.4], [34, 8, 4, 1.6]], white);
-  loft([[-30, 4.5, 1.6, 6.2], [-22, 5.5, 2.4, 6.9], [-8, 4.4, 2.2, 6.6], [-2, 3, 1.2, 6]], grey);
-  loft([[-20, 6, 2, -3.6], [0, 9, 2.6, -4], [24, 8, 2.4, -3.8], [30, 5, 1.5, -3]], dark);
-  loft([[-41.5, 4.2, 1.75, 0.62], [-39.5, 5.5, 2.25, 0.8]], coral); loft([[13, 13.2, 5.15, 1.25], [17, 12.6, 5.15, 1.3]], coral);
-  put(new THREE.BoxGeometry(8.2, 0.9, 0.3), cyan, 0, 7.2, -28.1).rotation.x = -0.35;
-  for (const s of [-1, 1]) {
-    // engine pods on wings
-    const wing = put(new THREE.BoxGeometry(14, 0.9, 11), grey, s * 17, 0.6, 20); wing.rotation.z = s * 0.12;
-    put(new THREE.BoxGeometry(14.1, 0.95, 1.2), coral, s * 17, 0.6, 15.5).rotation.z = s * 0.12;
-    const pod = put(new THREE.CylinderGeometry(3.6, 2.6, 26, 10), white, s * 24, 1.6, 22); pod.rotation.x = Math.PI / 2;
-    put(new THREE.CylinderGeometry(3.75, 3.75, 2, 10), coral, s * 24, 1.6, 14).rotation.x = Math.PI / 2;
-    put(new THREE.CylinderGeometry(3.0, 3.7, 3, 10), dark, s * 24, 1.6, 36).rotation.x = Math.PI / 2;
-    put(new THREE.CircleGeometry(2.7, 20), hot, s * 24, 1.6, 37.6);
-    put(new THREE.CylinderGeometry(1.4, 1.9, 2.5, 10), dark, s * 4, 1.6, 35).rotation.x = Math.PI / 2; put(new THREE.CircleGeometry(1.35, 16), hot, s * 4, 1.6, 36.3);
-    for (let i = 0; i < 26; i++) {
-      if (hash(i, s, 4) < 0.25) continue;
-      const z = -14 + i * 1.0, w = z < 10 ? 9 + (z + 16) / 26 * 4 : 13;
-      put(new THREE.BoxGeometry(0.2, 0.42, 0.55), hash(i, s, 2) > 0.75 ? cyan : lit, s * (w + 0.02), 1.0 + (i % 2) * 0.001, z);
-      if (hash(i, s, 8) > 0.5) put(new THREE.BoxGeometry(0.2, 0.3, 0.45), lit, s * (w + 0.02), 2.2, z);
-    }
-    for (let i = 0; i < 5; i++) put(new THREE.BoxGeometry(2.2, 0.8, 2.6), grey, s * (3 + (i % 2) * 2.6), 6.1, 2 + i * 4.6);
-  }
-  const fin = put(new THREE.BoxGeometry(0.7, 9, 8), coral, 0, 9, 25); fin.geometry.translate(0, 0, 0); fin.rotation.x = -0.35;
-  put(new THREE.CylinderGeometry(0.12, 0.2, 6, 5), grey, 0, 11.5, -10); const beacon = put(new THREE.SphereGeometry(0.35, 8, 6), glow('#ff5a5a', 3), 0, 14.6, -10);
-  g.userData.beacon = beacon; g.scale.set(1.15, 1.15, 1.45); g.position.y = 0.9;
   return g;
 }

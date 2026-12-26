@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { polish, wind } from './fx.js';
-import { shadeMap, groundMaterial, makeGrass } from './terrain.js';
+import { PARTS } from './hull.js';
+import { detail, edges, isRound, FINE } from './detail.js';
+import { catcher, shadeMap, groundMaterial, makeGrass } from './terrain.js';
 
 export const LIFT = [17, 0], GROUND = -9;
 const HEART = [125, 0], CLIFF = [105, -98], LAKE = [92, 92], RUINS = [192, -42], GROVE = [208, 78], CENTRE = [100, 0], EDGE = 172;
@@ -35,13 +37,13 @@ export function makeVerdant(low) {
   const solid = (x, y, z, w, h, d) => { const c = { x0: x - w / 2, x1: x + w / 2, y0: y, y1: y + h, z0: z - d / 2, z1: z + d / 2, on: true }; solids.push(c); return c; };
 
   // ---- materials and tiny modelling kit
-  const bodyM = polish(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { rim: '#8fe0ff', k: 0.5, sway: 0.0022 }), glowM = polish(new THREE.MeshBasicMaterial({ vertexColors: true }), { sway: 0.0022 });
+  const bodyM = detail(polish(new THREE.MeshLambertMaterial({ vertexColors: true }), { rim: '#8fe0ff', k: 0.5, sway: 0.0022 })), glowM = polish(new THREE.MeshBasicMaterial({ vertexColors: true }), { sway: 0.0022 });
   const paint = (g, c, k = 1, at = [0, 0, 0], rot, sc) => {
-    g = g.index ? g.toNonIndexed() : g; if (sc) g.scale(...sc); if (rot) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot))); g.translate(...at); g.computeVertexNormals(); g.deleteAttribute('uv');
-    const n = g.attributes.position.count, C = new Float32Array(n * 3), q = new THREE.Color(c); for (let i = 0; i < n; i += 3) { const v = k * (0.92 + 0.16 * hash(i, 3)); for (let j = 0; j < 3; j++) C.set([q.r * v, q.g * v, q.b * v], (i + j) * 3); }
+    const round = isRound(g); edges(g); g = g.index ? g.toNonIndexed() : g; if (sc) g.scale(...sc); if (rot) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot))); g.translate(...at); if (!round) g.computeVertexNormals(); g.deleteAttribute('uv');
+    const n = g.attributes.position.count, C = new Float32Array(n * 3), q = new THREE.Color(c); for (let i = 0; i < n; i += 3) { const v = k * (round ? 1 : 0.94 + 0.12 * hash(i, 3)); for (let j = 0; j < 3; j++) C.set([q.r * v, q.g * v, q.b * v], (i + j) * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g;
   };
-  const cone = (r, h, s) => new THREE.ConeGeometry(r, h, s), cyl = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s), ball = (r, d = 1) => new THREE.IcosahedronGeometry(r, d), box = (a, b, c) => new THREE.BoxGeometry(a, b, c);
+  const cone = (r, h, s) => new THREE.ConeGeometry(r, h, s), cyl = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s), ball = (r, d = FINE ? 2 : 1) => new THREE.IcosahedronGeometry(r, d), box = (a, b, c) => new THREE.BoxGeometry(a, b, c);
   const prop = (parts, glows, x, y, z, parent = group) => { const o = new THREE.Group(); o.position.set(x, y, z); if (parts.length) o.add(new THREE.Mesh(mergeGeometries(parts), bodyM)); if (glows.length) o.add(new THREE.Mesh(mergeGeometries(glows), glowM)); parent.add(o); return o; };
   const lamps = [];                              // glowing things that tint the ground: x, z, colour, reach
   const lamp = (x, z, c, r, k = 1) => lamps.push([x, z, new THREE.Color(c), r, k]);
@@ -119,9 +121,9 @@ export function makeVerdant(low) {
   prop([paint(box(2.6, 0.16, 1.2), '#a8794f', 1, [0, 0.9, 0]), paint(box(0.2, 0.9, 1), '#7a5a48', 1, [-1.1, 0.45, 0]), paint(box(0.2, 0.9, 1), '#7a5a48', 1, [1.1, 0.45, 0]), paint(cyl(0.2, 0.15, 0.35, 7), '#d0714f', 1, [-0.7, 1.15, 0]), paint(cyl(0.2, 0.15, 0.35, 7), '#d0714f', 1, [0.1, 1.15, 0.1]), paint(cone(3, 2.2, 4), '#e8a04f', 1, [0, 3.7, 0], [0, 0.785, 0]), ...[[-1.9, -1.9], [1.9, -1.9], [-1.9, 1.9], [1.9, 1.9]].map(([x, z]) => paint(cyl(0.07, 0.07, 2.8, 5), '#7a5a48', 1, [x, 1.4, z]))], [paint(ball(0.2), '#ffe0a0', 1.8, [0, 2.6, 0]), paint(cone(0.15, 0.4, 5), '#8fd0ff', 1.3, [-0.7, 1.5, 0]), paint(cone(0.15, 0.4, 5), '#ff9ad8', 1.3, [0.1, 1.5, 0.1])], 33, GROUND, -9); solid(33, GROUND, -9, 2.6, 1, 1.2);
   // ---- lift beam under the ship, and its landing legs
   const lift = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.9, 8, 16, 1, true).translate(0, 4, 0), beamM('#8fe3ff')); lift.position.set(LIFT[0], GROUND, LIFT[1]); lift.material.fog = true; group.add(lift);
-  const liftParts = [paint(cyl(2, 2.2, 0.14, 16), '#6d6a92', 1, [0, 0.05, 0]), paint(box(9, 1, 5), '#6d6a92', 1, [-3.2, 8.4, 0])]; const liftO = prop(liftParts, [paint(new THREE.TorusGeometry(1.8, 0.07, 5, 24).rotateX(Math.PI / 2), '#8fe3ff', 1.6, [0, 0.16, 0])], LIFT[0], GROUND, LIFT[1]); lamp(LIFT[0], LIFT[1], '#8fe3ff', 11, 1.6);
+  const liftParts = [paint(cyl(2, 2.2, 0.14, 16), '#6d6a92', 1, [0, 0.05, 0])]; const liftO = prop(liftParts, [paint(new THREE.TorusGeometry(1.8, 0.07, 5, 24).rotateX(Math.PI / 2), '#8fe3ff', 1.6, [0, 0.16, 0])], LIFT[0], GROUND, LIFT[1]); lamp(LIFT[0], LIFT[1], '#8fe3ff', 11, 1.6);
   for (const [x, z] of [[-7, -20], [7, -20], [-9, 24], [9, 24]]) { const o = prop([paint(cyl(0.5, 0.7, 6, 7), '#6d6a92', 1, [0, 3, 0]), paint(cyl(1.8, 2.1, 0.4, 9), '#37345a', 1, [0, 0.2, 0])], [], x, GROUND, z); solid(x, GROUND, z, 1.5, 5, 1.5); liftO.userData.legs = o; }
-  solid(0, GROUND + 3.4, -4, 24, 14, 100);
+  solid(0, GROUND + 3.4, -4, 24, 14, 100); for (const p of PARTS) solid(...p);
 
   // ---- the hidden grove: an escape pod that should not be here
   const gy = height(...GROVE); prop([paint(new THREE.CapsuleGeometry(1.5, 2.6, 3, 9), '#e6e4f2', 1, [0, 0.9, 0], [1.25, 0.5, 0.2]), paint(cyl(1.56, 1.56, 0.5, 9), '#ff6f52', 1, [0.1, 0.9, 0.1], [1.25, 0.5, 0.2]), paint(box(1.3, 1.9, 0.15), '#5f6390', 1, [1.5, 0.7, 1.5], [0.5, 0.7, 0.3]), ...[0, 1, 2, 3].map((i) => paint(ball(0.5, 0), '#4fae7a', 1, [Math.cos(i * 1.6) * 1.8, 0.1, Math.sin(i * 1.6) * 1.8], null, [1.4, 0.5, 1]))], [paint(box(0.4, 0.4, 0.1), '#c03bff', 2, [-1.25, 1.5, 0.95], [0, -0.8, 0.78])], GROVE[0], gy, GROVE[1]); solid(GROVE[0], gy - 1, GROVE[1], 3, 3, 3); lamp(GROVE[0], GROVE[1], '#c878ff', 16, 1.8);
@@ -140,7 +142,7 @@ export function makeVerdant(low) {
       let r = q.r * l, g = q.g * l, bl = q.b * l; for (const [lx, lz, lc, reach, k] of lamps) { const d = Math.abs(lx - x) > reach || Math.abs(lz - z) > reach ? 9e9 : Math.hypot(lx - x, lz - z); if (d < reach) { const f = (1 - d / reach) ** 2 * k * 0.55; r += lc.r * f * (0.35 + q.r); g += lc.g * f * (0.35 + q.g); bl += lc.b * f * (0.35 + q.b); } }
       if (t[0][0] === i) { const o = (j * NX + i) * 4; [r, g, bl].forEach((e, k) => { pic[o + k] = Math.min(255, Math.sqrt(e) * 255); }); pic[o + 3] = n.y < 0.8 || y < WATER + 0.7 || Math.hypot(x, z) < 21 || far(x, z, LIFT) < 5 ? 0 : 255 * (nearPath(x, z, 3) || far(x, z, RUINS) < 13 ? 0.12 : 0.95); }
       P.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) C.push(r, g, bl); }
-    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const w = (NX - 1) * CELL, d = (NZ - 1) * CELL, shades = [...trees.map(([x, z, s]) => [x, z, 5 * s, 0.7]), ...palms.map(([x, z, s]) => [x, z, 3.2 * s]), ...shrooms.map(([x, z, s]) => [x, z, 2.4 * s, 0.5]), ...rocks.map(([x, z, s]) => [x, z, 2 * s]), [...HEART, 22, 0.75]]; group.add(new THREE.Mesh(G, groundMaterial('grass', shadeMap(low, shades, X0, Z0, w, d), X0, Z0, w, d))); turf = makeGrass('grass', low, H, pic, NX, NZ, X0, Z0, CELL); group.add(turf); }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const w = (NX - 1) * CELL, d = (NZ - 1) * CELL, shades = [...trees.map(([x, z, s]) => [x, z, 5 * s, 0.7]), ...palms.map(([x, z, s]) => [x, z, 3.2 * s]), ...shrooms.map(([x, z, s]) => [x, z, 2.4 * s, 0.5]), ...rocks.map(([x, z, s]) => [x, z, 2 * s]), [...HEART, 22, 0.75]]; group.add(new THREE.Mesh(G, groundMaterial('grass', shadeMap(low, shades, X0, Z0, w, d), X0, Z0, w, d))); G.computeVertexNormals(); group.add(catcher(G)); turf = makeGrass('grass', low, H, pic, NX, NZ, X0, Z0, CELL); group.add(turf); }
 
   // ---- sky and fireflies
   const skyM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: 0 }, wake: { value: 0 } }, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',

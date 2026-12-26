@@ -106,7 +106,7 @@ let G, act = {}, tick = [];
 const near = (x, z, r) => Math.hypot(G.P.pos.x - x, G.P.pos.z - z) < r;
 export const openDen = () => !!G?.save.den;
 export function setupDecks(game) {
-  G = game; const { inside, thing, spots, save, toast, P, S, colliders } = G, B = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), fog: false }), Lm = (c) => polish(new THREE.MeshLambertMaterial({ color: c })), mesh = (g, m, x, y, z, p = inside) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); p.add(o); return o; };
+  G = game; const { inside, thing, spots, save, toast, P, S, colliders } = G, B = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), fog: false }), Lm = (c) => polish(new THREE.MeshLambertMaterial({ color: c })), mesh = (g, m, x, y, z, p = inside) => { G.crisp(g, m); const o = new THREE.Mesh(g, m); o.position.set(x, y, z); p.add(o); return o; };
   const tell = (id, v = 0) => sendCrew({ t: 'act', a: [6, id, v] }), on = (f) => () => (G.W.powered ? f() : toast('Nothing happens. There is no power.')), game1 = (f) => on(() => (playing() ? toast('Finish hide and seek first.') : f())), press = G.isTouch ? 'tap' : 'press', here = (id) => S.room === id && !S.out;
   act = {}; tick = []; const share = (id, f) => { act[id] = f; return (v) => { f(v, true); tell(id, v || 0); }; };
 

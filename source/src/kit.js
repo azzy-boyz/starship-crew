@@ -3,11 +3,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { detail, edges, isRound } from './detail.js';
+
 export const rand = (() => { let s = 1337; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
 export const colliders = [];       // {x0,x1,y0,y1,z0,z1,on}
 const col = (c) => new THREE.Color(c);
 const T = 0.2;                      // wall thickness
 
+// Floors are a little glossy: each lamp shows up in them as a soft streak, stronger when you look along the floor.
+const SHINE = `if(vE.z<0.){vec3 v=normalize(vO-cameraPosition);float t=lampH/max(.02,-v.y);vec2 h=vO.xz+v.xz*t;float fr=.05+.55*pow(1.-abs(v.y),3.),bl=.1+t*.03;for(int i=0;i<6;i++){vec2 o=max(vec2(0.),abs(h-lampAt[i].xy)-lampAt[i].zw)/bl;diffuseColor.rgb+=diffuse*lampC[i]*exp(-dot(o,o))*fr*(.75+.5*dn(vO*9.));}}`;
 const DIRS = [];
 for (let i = 0; i < 16; i++) {      // even spread of directions for soft shading
   const y = 1 - (2 * i + 1) / 16, r = Math.sqrt(1 - y * y), a = i * 2.39996;
@@ -51,7 +55,7 @@ export class Room {
     const seg = o.seg || 0.6, n = (s) => Math.min(40, Math.max(1, Math.ceil(s / seg)));
     const g = new THREE.BoxGeometry(sx, sy, sz, n(sx), n(sy), n(sz));
     const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0)).setPosition(x, y + sy / 2, z);
-    g.applyMatrix4(m);
+    edges(g); g.applyMatrix4(m);
     const c = Math.abs(Math.cos(o.ry || 0)), s = Math.abs(Math.sin(o.ry || 0));
     const ex = sx * c + sz * s, ez = sx * s + sz * c;
     // anything you can see and could bump into is solid, unless it is marked thin (small or soft) or open
@@ -61,10 +65,10 @@ export class Room {
     return this;
   }
   shape(geo, x, y, z, color, o = {}) {
-    let g = geo.index ? geo.toNonIndexed() : geo;
+    const flat = !isRound(geo) && geo.type !== 'BoxGeometry'; edges(geo); let g = geo.index ? geo.toNonIndexed() : geo;
     if (o.rx || o.ry || o.rz) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0)));
     if (o.scale) g.scale(...o.scale);
-    g.translate(x, y, z); g.computeVertexNormals();
+    g.translate(x, y, z); if (flat) g.computeVertexNormals();
     g.computeBoundingBox();
     const b = g.boundingBox, s = b.getSize(new THREE.Vector3()), m = b.getCenter(new THREE.Vector3());
     if (o.solid || (!o.glow && !o.thin && !o.open && b.min.y < 1.65 && b.max.y > 0.42)) this.collide(m.x, m.y, m.z, s.x * 0.9, s.y, s.z * 0.9);
@@ -74,7 +78,7 @@ export class Room {
   }
   // y is the bottom here too
   cyl(x, y, z, r0, r1, h, color, o = {}) {
-    return this.shape(new THREE.CylinderGeometry(r1, r0, h, o.sides || 10, Math.max(1, Math.ceil(h / 0.6)), !!o.open), x, y + h / 2, z, color, o);
+    return this.shape(new THREE.CylinderGeometry(r1, r0, h, o.sides || 20, Math.max(1, Math.ceil(h / 0.6)), !!o.open), x, y + h / 2, z, color, o);
   }
 
   onWall(side, along, y, depth, len, h, thick, color, o) {   // depth = distance in from the wall plane
@@ -92,6 +96,7 @@ export class Room {
     const q = this.tile || 1, nx = Math.round(w / q), nz = Math.round(d / q);
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const g = new THREE.PlaneGeometry(w / nx, d / nz, 3, 3).rotateX(-Math.PI / 2).translate(x0 + (i + 0.5) * w / nx, 0, z0 + (j + 0.5) * d / nz);
+      { const uv = g.attributes.uv, n = uv.count, E = new Float32Array(n * 4); for (let v = 0; v < n; v++) E.set([uv.getX(v) * w / nx, uv.getY(v) * d / nz, -w / nx, d / nz], v * 4); g.setAttribute('e', new THREE.BufferAttribute(E, 4)); }
       const k = 0.9 + rand() * 0.16 + ((i + j) % 2 ? 0.05 : 0);
       this.parts.push({ g, c: base.clone().multiplyScalar(k), k: 1 });
     }
@@ -185,7 +190,8 @@ export class Room {
       return finish(p.g, C);
     });
     const group = new THREE.Group();
-    this.mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+    const lm = L.filter((l) => !l.bare).slice(0, 6), pad = (f, e) => Array.from({ length: 6 }, (_, i) => (lm[i] ? f(lm[i]) : e()));
+    this.mat = detail(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), { grain: 0.08, extra: SHINE, head: 'uniform vec4 lampAt[6];uniform vec3 lampC[6];uniform float lampH;', uniforms: { lampAt: { value: pad((l) => new THREE.Vector4(l.x, l.z, (l.w ?? 1.6) / 2, (l.d ?? 0.35) / 2), () => new THREE.Vector4(0, 0, 0, 0)) }, lampC: { value: pad((l) => l.c, () => new THREE.Color(0, 0, 0)) }, lampH: { value: this.h } } });
     this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
     group.add(new THREE.Mesh(mergeGeometries(geos), this.mat));
     if (glow.length) group.add(new THREE.Mesh(mergeGeometries(glow), this.glowMat));
@@ -196,6 +202,6 @@ export class Room {
 function finish(g, C) {
   if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
   const o = new THREE.BufferGeometry();
-  o.setAttribute('position', g.attributes.position); o.setAttribute('color', new THREE.BufferAttribute(C, 3)); o.setIndex(g.index);
+  o.setAttribute('position', g.attributes.position); o.setAttribute('color', new THREE.BufferAttribute(C, 3)); o.setAttribute('e', g.attributes.e); o.setIndex(g.index);
   return o;
 }

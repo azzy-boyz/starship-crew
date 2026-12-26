@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, cone, cyl, ball, box, hash } from './land.js';
+import { detail } from './detail.js';
 import { polish, burst, shadow, confetti } from './fx.js';
 import { others } from './crew.js';
 import { sendCrew } from './net.js';
@@ -20,7 +21,7 @@ const HP = [5, 7, 4, 90], AGGRO = [15, 16, 19, 22], R = [0.7, 0.9, 0.6, 1.7], TA
 
 // kind: 0 hopper, 1 crawler, 2 flyer, 3 boss
 function build(kind, L) {
-  const m = polish(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { rim: L.glow, k: 0.9 }), gm = new THREE.MeshBasicMaterial({ vertexColors: true }), g = new THREE.Group(), b = new THREE.Group(), parts = []; g.add(b);
+  const m = detail(polish(new THREE.MeshLambertMaterial({ vertexColors: true }), { rim: L.glow, k: 0.9 })), gm = new THREE.MeshBasicMaterial({ vertexColors: true }), g = new THREE.Group(), b = new THREE.Group(), parts = []; g.add(b);
   const add = (p, solid, glow, x = 0, y = 0, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); if (solid.length) o.add(new THREE.Mesh(mergeGeometries(solid), m)); if (glow?.length) o.add(new THREE.Mesh(mergeGeometries(glow), gm)); p.add(o); return o; };
   const eyes = (y, z, s, d) => [-1, 1].flatMap((k) => [paint(ball(s, 1), L.eye, 1.4, [k * d, y, z]), paint(ball(s * 0.5, 0), '#1a1030', 1, [k * d * 0.86, y - s * 0.1, z - s * 0.72])]), brows = (y, z, s, d) => [-1, 1].map((k) => paint(box(s * 2.3, s * 0.6, s * 0.7), L.dark, 1, [k * d, y, z], [0, 0, k * 0.42]));
   if (kind === 0) {

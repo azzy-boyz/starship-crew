@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { colliders } from './kit.js';
 import { rooms, doors, screens, spots, layout, furnish } from './ship.js';
-import { makeSky, makeStars, makeSpace, makeHull, SUN } from './space.js';
+import { makeSky, makeStars, makeSpace, SUN } from './space.js';
+import { makeHull } from './hull.js';
+import { detail, edges, InkPass, setupSun, tickSun, shade } from './detail.js';
 import { makeAvatar } from './avatar.js';
 import { SUITS, BOARDS, GUNS } from './gear.js';
 import { setupShop, wardrobe, stopTrying, trying } from './shop.js';
@@ -52,7 +53,7 @@ catch { $('loadtext').textContent = 'This device could not start 3D graphics. Tr
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(72, 1, 0.05, 2000);
 cam.rotation.order = 'YXZ';
-let composer, scaleDown = 1;
+let shadeT = 0, composer, ink, scaleDown = 1;
 function setupGraphics() {
   const w = innerWidth, h = innerHeight, hi = save.gfx === 'high';
   renderer.setPixelRatio(Math.min(devicePixelRatio, hi ? 2 : 1.4) * scaleDown); renderer.setSize(w, h, false);
@@ -60,15 +61,15 @@ function setupGraphics() {
   composer?.dispose(); composer = null;
   if (hi) {
     const pr = renderer.getPixelRatio();
-    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 }));
-    composer.addPass(new RenderPass(scene, cam)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.34, 0.5, 1.2)); composer.addPass(new OutputPass());
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType }));
+    ink?.dispose(); composer.addPass(ink = new InkPass(scene, cam, w * pr, h * pr)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.34, 0.5, 1.2)); composer.addPass(new OutputPass());
   }
   for (const m of glows) m.opacity = m.userData.o * glowScale();
   stars.material.uniforms.k.value = renderer.getPixelRatio();
 }
 const stars = makeStars(); scene.add(stars); setupFx(scene);
 const hemi = new THREE.HemisphereLight('#dfe6ff', '#6a5a80', 1.7), sunL = new THREE.DirectionalLight('#fff0dc', 2.2);
-sunL.position.copy(SUN).multiplyScalar(100); scene.add(hemi, sunL);
+sunL.position.copy(SUN).multiplyScalar(100); scene.add(hemi, sunL, sunL.target); setupSun(renderer, sunL, isTouch);
 
 // ---------- world
 const inside = new THREE.Group(), people = new THREE.Group(), dyn = {}; inside.visible = false; scene.add(inside, people);
@@ -79,7 +80,8 @@ const basic = (c, k = 1, o = {}) => new THREE.MeshBasicMaterial({ color: new THR
 const glows = [];                        // see-through glowing things; toned down when bloom is off
 const holo = (c, k, o) => { const m = basic(c, k, { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, ...o }); m.userData.o = m.opacity; glows.push(m); return m; };
 const glowScale = () => (save.gfx === 'high' ? 1 : 0.4);
-const mesh = (g, m, x = 0, y = 0, z = 0, parent = inside) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); parent.add(o); return o; };
+const crisp = (g, m) => { if (g.type === 'BoxGeometry' && m.isMeshLambertMaterial) { if (!g.attributes.e) edges(g); if (!m.userData.crisp) { m.userData.crisp = 1; detail(m, { grain: 0.08 }); } } };
+const mesh = (g, m, x = 0, y = 0, z = 0, parent = inside) => { crisp(g, m); const o = new THREE.Mesh(g, m); o.position.set(x, y, z); parent.add(o); return o; };
 
 function buildDoors() {
   for (const d of doors) {
@@ -451,7 +453,7 @@ function step(dt) {
   T += dt; if (S.mode === 'menu' && !S.onMenu) { S.onMenu = true; place(true); } else if (S.mode === 'play' && S.onMenu !== false) { S.onMenu = false; place(); } const u = space.userData; u.home.userData.body.rotation.y = T * 0.006; u.giant.userData.body.rotation.y = T * 0.01; u.moon.userData.body.rotation.y = T * 0.008; u.rocks.position.z = Math.sin(T * 0.02) * 20;
   if (S.mode === 'menu' || S.back === 'menu') {
     const a = 2.3 + Math.sin(T * 0.06) * 0.45, wide = cam.aspect > 1; cam.position.set(Math.sin(a) * 100, 27 + Math.sin(T * 0.1) * 3, Math.cos(a) * 100); cam.lookAt(0, 0, 0); if (wide) cam.rotateY(0.24); else cam.rotateX(-0.12); if (!wide) cam.position.multiplyScalar(1.5);
-    hull.userData.beacon.visible = T % 1.6 < 0.8;
+    hull.userData.beacon.visible = T % 1.6 < 0.8; hull.userData.tick(T, S.mode !== 'menu'); tickSun(renderer, sunL, NIGHT.at, P, false); sunL.position.copy(SUN).multiplyScalar(100);
   } else {
     if (S.mode === 'play' && !S.down) { const k = P.speed > 9 && dt > 0.02 ? 2 : 1; for (let i = 0; i < k; i++) move(dt / k); }
     camera(dt); if (S.mode === 'play') findNear();
@@ -460,7 +462,8 @@ function step(dt) {
     let bridgeOn = 0;
     for (const id in rooms) { const r = rooms[id]; if (r.powerTarget) { r.delay -= dt; if (r.delay <= 0) r.power = Math.min(1, r.power + dt * 0.9); } let k = r.power; if (k > 0 && k < 1) k *= 0.55 + 0.45 * Math.sin(k * 40); r.mat.color.copy(DIM).lerp(WHITE, k); r.glowMat.color.setScalar(0.07 + 0.93 * k); if (id === 'bridge') bridgeOn = k; if (!S.out && r === roomAt()) { hemi.intensity = 0.6 + 1.2 * k; sunL.intensity = 0.35 + 1.1 * k; } }
     tickShip(dt, T); tickDecks(dt, T); tickSeek(dt, T);
-    if (S.out) { const q = world().light || NIGHT; hemi.intensity = q.i; sunL.intensity = q.si; hemi.color.set(q.sky); hemi.groundColor.set(q.floor); sunL.color.set(q.sun); sunL.position.set(...q.at); } else { hemi.color.set('#dfe6ff'); hemi.groundColor.set('#6a5a80'); sunL.color.set('#fff0dc'); sunL.position.copy(SUN).multiplyScalar(100); }
+    if (S.out) { const q = world().light || NIGHT; hemi.intensity = q.i; sunL.intensity = q.si; hemi.color.set(q.sky); hemi.groundColor.set(q.floor); sunL.color.set(q.sun); } else { hemi.color.set('#dfe6ff'); hemi.groundColor.set('#6a5a80'); sunL.color.set('#fff0dc'); sunL.position.copy(SUN).multiplyScalar(100); }
+    if ((shadeT -= dt) < 0) { shadeT = 1.5; if (S.out) { shade(world().group); shade(people); } } tickSun(renderer, sunL, (world()?.light || NIGHT).at, P, S.out && scaleDown > (isTouch ? 0.7 : 0.6), isTouch);
     if (!S.out) scrT += dt; if (scrT > 0.12) { scrT = 0; tickScreens(T, W.powered ? Math.max(rooms.engine.power, 0) : 0); }
     for (const d of doors) {
       let want = false;
@@ -498,10 +501,10 @@ function loop(t) {
 async function boot() {
   const bar = (k, t) => { $('bar').style.width = `${k * 100}%`; $('loadtext').textContent = t; return new Promise((r) => setTimeout(r, 0)); };
   await bar(0.05, 'Painting the stars'); scene.background = makeSky(renderer, isTouch ? 512 : 1024);
-  await bar(0.15, 'Shaping planets'); space = makeSpace(isTouch); scene.add(space); hull = makeHull(); scene.add(hull);
+  await bar(0.15, 'Shaping planets'); space = makeSpace(isTouch); scene.add(space); hull = makeHull(isTouch); shade(hull); scene.add(hull);
   layout(); const list = Object.values(rooms); list.forEach((r) => r.shell()); furnish();
   for (const [i, r] of list.entries()) { await bar(0.3 + (0.65 * i) / list.length, `Lighting the ${r.name}`); inside.add(r.bake()); }
-  buildDoors(); buildProps(); avatar = makeAvatar(0); G = { $, S, P, W, scene, space, stars, hull, inside, people, sky: scene.background, isTouch, thing, toast, log, setFlag, keep, objective, unlock: () => { save.gold = true; store(); }, finale, mapped: () => save.mapped, cam, eye, dir, keys, save, store, panel, closePanel, el, avatar, colliders, rooms, spots, solids, setBoard, dance, firing, goOut, world, roomAt, stick, hud, doors, seat, hits: (...a) => hits(...a), play, openCrew, sprint: () => sprintK, bob: () => bob, suit: () => SUITS[save.suit].c, targets: getTargets, stuff: () => world()?.stuff, loot: Action.loot, hurtFoe, sendProfile, wardrobe, addDust: Action.addDust, heal: Action.heal, tell: (a) => sendCrew({ t: 'act', a }), wantJump: () => !!(keys.Space || jumpHeld) }; mischief.setupMischief(G); setupVoyage(G); setupAction(G); avatar.zap.userData.level(up('zap')); setupFoes(G, Action); setupFlop(G); setupShop(G); setupShip(G); const loose = inside.children.length; setupDecks(G); setupSeek(G); sortRooms(loose); setupMap(G); setupChat(G);
+  buildDoors(); buildProps(); avatar = makeAvatar(0); G = { $, S, P, W, scene, space, stars, hull, inside, people, sky: scene.background, isTouch, thing, toast, log, setFlag, keep, objective, unlock: () => { save.gold = true; store(); }, finale, mapped: () => save.mapped, cam, eye, dir, keys, save, store, panel, closePanel, el, avatar, colliders, rooms, spots, solids, setBoard, dance, firing, goOut, world, roomAt, stick, hud, doors, seat, crisp, hits: (...a) => hits(...a), play, openCrew, sprint: () => sprintK, bob: () => bob, suit: () => SUITS[save.suit].c, targets: getTargets, stuff: () => world()?.stuff, loot: Action.loot, hurtFoe, sendProfile, wardrobe, addDust: Action.addDust, heal: Action.heal, tell: (a) => sendCrew({ t: 'act', a }), wantJump: () => !!(keys.Space || jumpHeld) }; mischief.setupMischief(G); setupVoyage(G); setupAction(G); avatar.zap.userData.level(up('zap')); setupFoes(G, Action); setupFlop(G); setupShop(G); setupShip(G); const loose = inside.children.length; setupDecks(G); setupSeek(G); sortRooms(loose); setupMap(G); setupChat(G);
   inside.traverse((o) => { if (o.material && 'fog' in o.material) o.material.fog = false; }); people.add(avatar.group); wireUp(); if (W.powered) powerUp(true); showWorld(true); setupOnline(); setupGraphics();
   S.mode = 'menu'; $('load').hidden = true; $('menu').hidden = false; $('start').textContent = $('start').dataset.join ? 'Join the ship' : W.powered ? 'Continue' : 'Wake up'; $('home').hidden = !!$('start').dataset.join; $('start').focus();
   setupInstall({ button: $('getapp'), howTo, toast, canReload: () => S.mode === 'menu' || S.mode === 'load' });
