@@ -1,0 +1,20 @@
+{
+  "name": "starship-crew",
+  "productName": "Starship Crew",
+  "version": "0.1.0",
+  "description": "Explore a big spaceship and travel to different worlds with your friends.",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=iife --target=chrome120 --outfile=app/game.js",
+    "start": "npm run build && electron .",
+    "package:win": "npm run build && node package-win.mjs",
+    "site": "npm run build && node build-site.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}

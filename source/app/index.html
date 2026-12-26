@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Starship Crew</title>
+<meta name="claude:search" content="A first-person 3D spaceship game in the browser, in a colourful low-poly style. You walk around a large ship, find power cells to restart the reactor, open doors, sit at the controls and look out at planets. Works with mouse and keyboard or touch. An exploration and mystery game set in space.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>
+:root{color-scheme:dark;--ink:#f6f2ff;--deep:#241c4d;--mid:#3d3273;--hot:#ff7a59;--sky:#8fe3ff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#0d0922;color:var(--ink);font:17px/1.5 Bahnschrift,"Avenir Next","Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+#view{position:fixed;inset:0;width:100%;height:100%;outline:0;touch-action:none;display:block}
+button,select{font:inherit;color:inherit}
+button{border:0;border-radius:12px;min-height:48px;padding:10px 26px;background:var(--mid);cursor:pointer}
+button:hover{background:#52449a}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.main{background:var(--hot);color:#2a0f1c;font-weight:700;font-size:20px}
+.main:hover{background:#ff9478}
+h1{font-size:clamp(44px,8vw,92px);line-height:.95;margin:0 0 14px;font-weight:700;letter-spacing:-.02em}
+h2{margin:0 0 12px;font-size:28px;line-height:1.1}
+#load,#menu,#pause,#panel{position:fixed;inset:0;display:flex}
+#load{background:#0d0922;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:5;text-align:center;padding:20px}
+#track{width:min(320px,70vw);height:10px;border-radius:5px;background:var(--mid);overflow:hidden}
+#bar{height:100%;width:0;background:var(--hot)}
+#menu{align-items:center;padding:5vw;background:linear-gradient(90deg,#120b30d9,#120b3000 62%)}
+#menu>div{max-width:440px}
+.row+.keys{margin-top:26px}#menu .row{margin-top:0}ol{margin:0;padding-left:24px;line-height:1.9}#menu p{margin:0 0 24px;font-size:19px;text-shadow:0 1px 8px #0d0922}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:26px 0 0;font-size:16px}
+.keys dt{font-weight:700;color:var(--sky)}.keys dd{margin:0}
+.touch .pc,body:not(.touch) .mob,.touch #prompt .pc{display:none}
+#pause,#panel{align-items:center;justify-content:center;background:#120b30a8;padding:16px}
+.card{background:var(--deep);border-radius:20px;padding:26px 28px;width:min(460px,100%);max-height:100%;overflow:auto;touch-action:pan-y}
+.card p{margin:0 0 14px}
+#panel.side{background:none;justify-content:flex-end;padding-right:6vw}
+#panel.side .card{width:min(300px,100%)}
+label{display:grid;grid-template-columns:1fr 1.3fr;align-items:center;gap:14px;min-height:46px}
+input[type=range]{width:100%;accent-color:var(--hot)}
+select{background:var(--mid);border:0;border-radius:10px;padding:10px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.worlds{display:grid;gap:8px;margin-bottom:14px}
+.world{display:flex;align-items:center;gap:14px;text-align:left;padding:8px 16px}
+.world i{width:24px;height:24px;border-radius:50%;flex:none}
+.world.sel{background:#6354b8}
+.info{min-height:78px}.note{color:#c9bdf0;font-size:15px}
+.suits{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.suit{height:58px;padding:0}.suit.sel{outline:4px solid #fff;outline-offset:-4px}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 6px #0d0922,0 0 2px #0d0922}
+#info{position:absolute;left:22px;top:18px;max-width:min(370px,calc(100vw - 100px))}
+#room{font-size:26px;font-weight:700;line-height:1.1}
+#goal{margin:6px 0 0;font-size:16px;line-height:1.35}
+#dot{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 4px #0d0922}
+#prompt{position:absolute;left:50%;top:60%;transform:translateX(-50%);background:var(--deep);padding:8px 18px 8px 8px;border-radius:12px;opacity:0;white-space:nowrap;text-shadow:none;display:flex;gap:12px;align-items:center}
+.touch #prompt{padding-left:18px}
+#prompt.on{opacity:1}
+#prompt b{background:var(--hot);color:#2a0f1c;border-radius:8px;width:34px;height:34px;display:grid;place-items:center}
+#toast{position:absolute;left:50%;bottom:11%;transform:translateX(-50%);width:max-content;max-width:min(560px,86vw);text-align:center;font-size:20px;line-height:1.35;opacity:0;transition:opacity .3s}
+#toast.on{opacity:1}
+#fade{position:fixed;inset:0;background:#0d0922;opacity:0;pointer-events:none;transition:opacity .9s}#fade.on{opacity:1}
+#touch{position:fixed;inset:0;pointer-events:none}
+#stick{position:absolute;left:92px;bottom:0;top:auto;width:120px;height:120px;margin:-60px;border-radius:50%;border:3px solid #ffffff66;opacity:.5;bottom:104px}
+#stick.on{opacity:1}
+#knob{position:absolute;inset:30px;border-radius:50%;background:#ffffffb0}
+#touch button{position:absolute;pointer-events:auto;background:#3d3273d0;padding:0;touch-action:none}
+#bjump,#buse{width:76px;height:76px;border-radius:50%;right:22px;bottom:28px}
+#touch #buse{right:108px;bottom:62px;background:var(--hot);color:#2a0f1c;font-weight:700}
+#bview{right:78px;top:16px;width:64px;height:48px}#bpause{right:16px;top:16px;width:54px;height:48px}
+@media(max-width:600px){#menu{align-items:flex-end;background:linear-gradient(0deg,#120b30f2,#120b3000 75%);padding:22px 22px 30px}#info{max-width:calc(100vw - 180px)}#room{font-size:21px}#goal{font-size:15px}#toast{bottom:27%}#panel.side{align-items:flex-end;justify-content:center;padding:16px}}
+@media(max-height:480px){#menu p{font-size:16px;margin-bottom:12px}.keys{margin-top:12px;font-size:14px}h1{font-size:46px}.card{padding:16px 20px}#goal{font-size:14px}#toast{bottom:6%;font-size:17px;max-width:48vw}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="-1"></canvas>
+<div id="fade"></div>
+<div id="hud" hidden>
+  <div id="info"><div id="room"></div><p id="goal"></p></div>
+  <div id="dot"></div>
+  <div id="prompt"><b class="pc">E</b><span id="ptext"></span></div>
+  <div id="toast" role="status"></div>
+</div>
+<div id="touch" hidden>
+  <div id="stick"><div id="knob"></div></div>
+  <button id="buse" hidden>Use</button><button id="bjump">Jump</button><button id="bview">View</button><button id="bpause" aria-label="Pause">II</button>
+</div>
+<div id="menu" hidden><div>
+  <h1>Starship Crew</h1>
+  <p>Your ship has gone dark in the middle of nowhere. Get up, look around and bring it back to life.</p>
+  <div class="row"><button id="start" class="main">Wake up</button><button id="getapp" hidden>Get the app</button></div>
+  <dl class="keys pc"><dt>W A S D</dt><dd>Walk (hold Shift to run)</dd><dt>Mouse</dt><dd>Look around</dd><dt>E or click</dt><dd>Use things</dd><dt>Space</dt><dd>Jump</dd><dt>V</dt><dd>See your astronaut</dd></dl>
+  <dl class="keys mob"><dt>Left thumb</dt><dd>Walk (push far to run)</dd><dt>Right thumb</dt><dd>Look around</dd></dl>
+</div></div>
+<div id="pause" hidden><div class="card">
+  <h2>Paused</h2>
+  <label>Look speed<input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
+  <label>Volume<input id="vol" type="range" min="0" max="1" step="0.05"></label>
+  <label>Graphics<select id="gfx"><option value="high">High (glow)</option><option value="low">Fast</option></select></label>
+  <div class="row"><button id="resume" class="main">Keep playing</button><button id="full">Full screen</button><button id="restart">Start over</button></div>
+</div></div>
+<div id="panel" hidden><div class="card"><h2 id="paneltitle"></h2><div id="panelbody"></div><div class="row"><button id="close" class="main">Close</button></div></div></div>
+<div id="load"><h2>Starship Crew</h2><div id="track"><div id="bar"></div></div><div id="loadtext">Loading</div></div>
+<script src="game.js"></script>
+</body>
+</html>
