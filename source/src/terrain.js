@@ -12,6 +12,7 @@ export function shadeMap(low, spots, x0, z0, w, d, lean = [0.5, 0.35]) {
 }
 const LOOK = {
   grass: 'float g=n(p*vec2(9.,2.6))*.5+n(p*3.1)*.5;c*=.80+.42*g;c+=vec3(.0,.05,.03)*smoothstep(.72,.95,n(p*1.3));',
+  meadow: 'float g=n(p*vec2(8.,2.4))*.5+n(p*2.7)*.5;c*=.86+.3*g;c+=vec3(.07,.07,.0)*smoothstep(.7,.95,n(p*.9));',
   ash: 'float g=n(p*2.6)*.6+n(p*9.)*.4;c*=.72+.5*g;float r=abs(n(p*.55+4.)-.5)*2.;c+=vec3(1.,.28,.06)*smoothstep(.022,.0,r)*smoothstep(.5,.75,n(p*.12))*smoothstep(.25,.6,n(p*.8))*(.5+.35*sin(t*1.4+p.x*.3));',
   snow: 'float g=n(p*.9)*.5+n(p*vec2(3.,8.))*.5;c*=mix(vec3(.72,.80,.98),vec3(1.04),smoothstep(.2,.8,g));vec2 s=floor(p*9.);float k=h(s);c+=step(.986,k)*pow(.5+.5*sin(t*1.8+k*900.+dot(e,vec3(40.))),6.)*vec3(.9,.95,1.)*.8*exp(-dist*.05);',
   star: 'vec2 q=abs(fract(p*.25)-.5);float l=smoothstep(.485,.5,max(q.x,q.y));float r=length(p-vec2(62.,0.));c+=l*vec3(.25,.18,.7)*(.3+.7*pow(.5+.5*sin(r*.18-t*1.2),8.));c*=.9+.2*n(p*2.);',
@@ -26,7 +27,7 @@ export function groundMaterial(style, map, x0, z0, w, d) {
   };
   m.customProgramCacheKey = () => 'ground' + style; return m;
 }
-const TUFT = { grass: { n: 9000, h: 0.62, tip: '#8ff5c0', glow: 0.35, wide: 0.05 }, ash: { n: 3600, h: 0.5, tip: '#ff9a4a', glow: 0.5, wide: 0.035 }, snow: { n: 3400, h: 0.42, tip: '#7fc4ff', glow: 0.3, wide: 0.05 }, star: { n: 4200, h: 0.42, tip: '#b79aff', glow: 0.7, wide: 0.03 } };
+const TUFT = { meadow: { n: 9000, h: 0.5, tip: '#c8f08a', glow: 0.22, wide: 0.05 }, grass: { n: 9000, h: 0.62, tip: '#8ff5c0', glow: 0.35, wide: 0.05 }, ash: { n: 3600, h: 0.5, tip: '#ff9a4a', glow: 0.5, wide: 0.035 }, snow: { n: 3400, h: 0.42, tip: '#7fc4ff', glow: 0.3, wide: 0.05 }, star: { n: 4200, h: 0.42, tip: '#b79aff', glow: 0.7, wide: 0.03 } };
 // Tufts live in a square that follows the player. Heights and colours are read from two small pictures of the land.
 export function makeGrass(style, low, H, colours, nx, nz, x0, z0, cell) {
   const o = TUFT[style], N = Math.round(o.n * (low ? 0.26 : 1)), span = low ? 44 : 64, V = [], K = [];

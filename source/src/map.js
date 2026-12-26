@@ -1,14 +1,14 @@
 // The map: the ship's rooms or the world you are on, with you and everyone you are playing with. A small one sits in
 // the corner of a computer screen, the big one opens with M. Friends who are further away get a pointer at the edge.
 import * as THREE from 'three';
-import { SUITS } from './avatar.js';
+import { SUITS } from './gear.js';
 import { net } from './net.js';
 import { others } from './crew.js';
 
-const LOOK = { verdant: ['#1d4a55', '#2f9f86', '#8fe0b0', '#2a7fc0'], cinder: ['#4a2430', '#8a4a44', '#e09a70', '#ff8a2a'], frost: ['#6a86c4', '#c4d4f4', '#ffffff', '#7ac4ea'], echo: ['#332a66', '#6a5ab4', '#b8a8ff', '#241c4d'] };
+const LOOK = { home: ['#4f9a4a', '#7cc85a', '#c4e88a', '#3f9fe0'], verdant: ['#1d4a55', '#2f9f86', '#8fe0b0', '#2a7fc0'], cinder: ['#4a2430', '#8a4a44', '#e09a70', '#ff8a2a'], frost: ['#6a86c4', '#c4d4f4', '#ffffff', '#7ac4ea'], echo: ['#332a66', '#6a5ab4', '#b8a8ff', '#241c4d'] };
 const MID = 100, HALF = 172, SHIP = { x: 0, z: -2, half: 32 };
 let G, small, smallT = 0; const pics = {}, pins = new Map(), v = new THREE.Vector3();
-const colorOf = (id) => SUITS[net.crew.get(id)?.suit || 0][1];
+const colorOf = (id) => SUITS[net.crew.get(id)?.suit || 0].c;
 
 // A world seen from above, shaded by its hills. Made once for each world.
 function picture(loc, V) {

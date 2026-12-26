@@ -82,9 +82,9 @@ export function tickFoes(dt, T, V, eye) {
   const { P, S } = G, now = Date.now() / 1000; tell -= dt; const say = tell <= 0; if (say) tell = 0.28; const lone = ![...others.values()].some((o) => o.flags & 4);
   for (const f of V.foes) {
     if (f.dead > 0) { f.dead -= dt; if (f.dead <= 0 && Math.hypot(P.pos.x - f.hx, P.pos.z - f.hz) < 22) f.dead = 6; if (f.dead > 0) continue; f.hp = f.max; f.x = f.hx; f.z = f.hz; f.st = 'idle'; f.dead = 0; }
-    const [d, mine] = near(f.x, f.z); if (d > 95) { f.g.visible = false; continue; } f.g.visible = true; f.t += dt; f.heard -= dt; f.calm = f.st === 'idle' && !f.hit ? (f.calm || 0) + dt : 0; if (f.calm > 8) f.hp = Math.min(f.max, f.hp + dt * 5); f.hit = Math.max(0, f.hit - dt * 5); f.gy = V.height(f.x, f.z); const k = f.kind, speedy = k === 3 ? 1 : 1; let hop = 0, mv = 0;
+    f.slow = Math.max(0, (f.slow || 0) - dt); const [d, mine] = near(f.x, f.z); if (d > 95) { f.g.visible = false; continue; } f.g.visible = true; f.t += dt * (f.slow ? 0.45 : 1); f.heard -= dt; f.calm = f.st === 'idle' && !f.hit ? (f.calm || 0) + dt : 0; if (f.calm > 8) f.hp = Math.min(f.max, f.hp + dt * 5); f.hit = Math.max(0, f.hit - dt * 5); f.gy = V.height(f.x, f.z); const k = f.kind, speedy = k === 3 ? 1 : 1; let hop = 0, mv = 0;
     const px = P.pos.x - f.x, pz = P.pos.z - f.z, py = P.pos.y - f.gy, reach = S.out && S.mode !== 'menu' && !S.down && mine && Math.abs(py) < 7 && Math.hypot(P.pos.x - f.hx, P.pos.z - f.hz) < (k === 3 ? 36 : 32) && Math.hypot(P.pos.x, P.pos.z) > 44;
-    const turn = (a, q) => { f.yaw += wrap(a - f.yaw) * Math.min(1, dt * q); }, face = Math.atan2(-px, -pz), step = (v) => { mv = v; return go(V, f, -Math.sin(f.yaw) * v * dt, -Math.cos(f.yaw) * v * dt); };
+    const turn = (a, q) => { f.yaw += wrap(a - f.yaw) * Math.min(1, dt * q); }, face = Math.atan2(-px, -pz), step = (v) => { if (f.slow) v *= 0.35; mv = v; return go(V, f, -Math.sin(f.yaw) * v * dt, -Math.cos(f.yaw) * v * dt); };
     if (!mine && f.heard > 0) { const ex = f.tx - f.x, ez = f.tz - f.z, e = Math.hypot(ex, ez); f.x += ex * Math.min(1, dt * 6); f.z += ez * Math.min(1, dt * 6); if (e > 0.15) turn(Math.atan2(-ex, -ez), 8); mv = e * 5; hop = k === 0 ? Math.abs(Math.sin(f.t * 5)) * 0.5 : 0; f.st = 'idle'; }
     else if (f.st === 'idle') {
       if (reach && d < AGGRO[k]) { f.st = 'chase'; f.t = 0; f.n = 0; if (k === 3) { sfx.roar(); A.showFoe(f); } else sfx.chirp(k); }
@@ -108,7 +108,7 @@ export function tickFoes(dt, T, V, eye) {
     }
     f.gy = V.height(f.x, f.z); const want = f.gy + (k === 2 ? 1.9 + Math.sin(T * 2.2 + f.ph) * 0.25 : hop); f.y = k === 2 ? (f.g.position.y ? f.y + (want - f.y) * Math.min(1, dt * 5) : want) : want; f.g.position.set(f.x, f.y, f.z); f.g.rotation.y = f.yaw; void speedy;
     // ---- how it moves its body
-    const w = f.st === 'wind' ? Math.min(1, f.t * 3) : 0, B = f.b, p = f.parts, shiver = w ? Math.sin(f.t * 60) * 0.03 * w : 0; B.position.x = shiver; f.m.emissive.copy(none).lerp(flash, f.hit * 0.8); if (w) f.m.emissive.lerp(tint.set(f.L.glow), w * 0.35 * (0.5 + 0.5 * Math.sin(f.t * 22)));
+    const w = f.st === 'wind' ? Math.min(1, f.t * 3) : 0, B = f.b, p = f.parts, shiver = w ? Math.sin(f.t * 60) * 0.03 * w : 0; B.position.x = shiver; f.m.emissive.copy(none).lerp(flash, f.hit * 0.8); if (f.slow) f.m.emissive.lerp(cold, 0.35); if (w) f.m.emissive.lerp(tint.set(f.L.glow), w * 0.35 * (0.5 + 0.5 * Math.sin(f.t * 22)));
     if (k === 0) { const s = w ? 1 - w * 0.3 : hop > 0.05 ? 1 + hop * 0.22 : 1 + Math.sin(T * 3 + f.ph) * 0.03; B.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); B.rotation.x = f.st === 'strike' ? -0.4 : 0; p.forEach((q, i) => { q.position.y = 0.12 - Math.min(0.12, hop * 0.3); q.rotation.x = hop * 0.9 * (i ? 1 : 0.8); }); }
     else if (k === 1) { const s = T * (mv ? 14 : 2); p[0].rotation.y = Math.sin(s) * (mv ? 0.28 : 0.03); p[1].rotation.y = -p[0].rotation.y; p[0].position.y = Math.max(0, Math.sin(s)) * (mv ? 0.12 : 0); p[1].position.y = Math.max(0, -Math.sin(s)) * (mv ? 0.12 : 0); B.rotation.x = w * 0.35; B.position.y = Math.sin(T * 3 + f.ph) * 0.02 + w * 0.1; p[2].rotation.y = 0.3 + Math.sin(T * 5) * 0.15 + w * 0.5; p[3].rotation.y = -0.3 - Math.sin(T * 5) * 0.15 - w * 0.5; p[2].position.y = p[3].position.y = 0.45 + w * 0.5; }
     else if (k === 2) { p[0].rotation.z = Math.sin(T * 42) * 0.6; p[1].rotation.z = -p[0].rotation.z; B.rotation.x = -mv * 0.05 + w * 0.4; B.rotation.z = Math.sin(T * 1.7 + f.ph) * 0.12; const s = 1 + w * 0.2; B.scale.setScalar(s); }
@@ -121,6 +121,6 @@ export function tickFoes(dt, T, V, eye) {
   }
   for (const r of rings) { if (!r.r) continue; r.r += dt * 10; r.m.scale.set(r.r, 3, r.r); r.m.material.opacity = Math.max(0, 1 - r.r / 13); const d = Math.hypot(P.pos.x - r.m.position.x, P.pos.z - r.m.position.z); if (r.own && Math.abs(d - r.r) < 0.6 && P.ground && Math.abs(P.pos.y - r.m.position.y) < 1.6) A.hurt(1, r.m.position.x, r.m.position.z); if (r.r > 13) { r.r = 0; r.m.visible = false; } }
 }
-const tint = new THREE.Color();
+const tint = new THREE.Color(), cold = new THREE.Color('#5ab4ff');
 function slam(f, V) { const r = rings.find((q) => !q.r); audio.thud(); G.S.shake = Math.max(G.S.shake, 0.4); burst(f.x, f.gy + 0.2, f.z, f.L.dark, 24, { speed: 7, up: 2, glow: false, size: 0.4 }); if (!r) return; r.r = 1; r.own = true; r.m.visible = true; r.m.material.color.set(f.L.glow).multiplyScalar(1.5); r.m.position.set(f.x, V.height(f.x, f.z) + 0.35, f.z); }
 export const HIT = { R, TALL };

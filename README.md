@@ -2,9 +2,11 @@
 
 A 3D spaceship game that runs on computers and phones, and works with no internet once it's installed. Wake up on a dark ship, find the power cells, restart the reactor and follow a strange signal. Then fly to three worlds: Verdant Hollow, a jungle that glows at night, Cinder Reach, a land of lava and old machines, and Frostfall, a frozen sea with a city underneath. Each has a quest, a secret and a piece of one big mystery.
 
-There is plenty to do along the way: zap troublemakers and bosses, ride a hoverboard, fire yourself out of star cannons, race through rings, open chests, tame pets and go fishing. Spend the stardust you find at the workbench in the Cargo Bay.
+Fly home whenever you like. Wobbleton is a silly little world with nine mini-games, a cottage, a shop and a lot of hidden things. Win stardust there or anywhere else and swap it for suits, hoverboards and zappers. Stardust is only earned by playing; nothing in the game costs real money.
 
-On a computer: W A S D to walk, Shift to sprint, F or click to zap, H for the hoverboard, E to use things, V to see your astronaut. On a phone, use the buttons on the screen.
+Everywhere you go you can bonk things with your helmet, throw them, flop about, and ride zip lines and gusts of air. There is plenty more to do along the way: zap troublemakers and bosses, ride a hoverboard, fire yourself out of star cannons, race through rings, open chests, tame pets and go fishing. Spend the stardust you find at the workbench in the Cargo Bay.
+
+On a computer: W A S D to walk, Shift to sprint, F or click to zap, H for the hoverboard, E to use things, R to bonk, G to grab and throw, X to flop, J for the list of silly things to do, V to see your astronaut. On a phone, use the buttons on the screen.
 
 Open the game's web page and press **Get the app**. On an iPhone, open it in Safari, tap Share, then **Add to Home Screen**. Installed copies update themselves.
 

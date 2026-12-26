@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { polish } from './fx.js';
-export const SUITS = [['Coral', '#ff6f52'], ['Sky', '#4d9bff'], ['Leaf', '#4fcf6a'], ['Sun', '#ffd04a'], ['Violet', '#a874ff'], ['Rose', '#ff7fb8'], ['Captain gold', '#ffb400']];
+import { SUITS, wear } from './gear.js';
 
 const G = {}, rb = (w, h, d, r = 0.05, taper = 1) => { const k = [w, h, d, r, taper].join(); if (!G[k]) { const g = (G[k] = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2))), a = g.attributes.position; if (taper !== 1) { for (let i = 0; i < a.count; i++) { const t = 1 + (taper - 1) * (0.5 - a.getY(i) / h); a.setX(i, a.getX(i) * t); a.setZ(i, a.getZ(i) * t); } g.computeVertexNormals(); } g.userData.keep = true; } return G[k]; };
 const once = (k, f) => { if (!G[k]) { G[k] = f(); G[k].userData.keep = true; } return G[k]; };
@@ -14,11 +14,13 @@ export function makeZapper(level = 0) {
   const g = new THREE.Group(), M = (c) => polish(new THREE.MeshLambertMaterial({ color: c })), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; }, white = M('#f3f1ee'), dark = M('#34315a'), hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(ZAP[level]).multiplyScalar(1.5) });
   add(rb(0.09, 0.12, 0.34, 0.035), white, 0, 0, -0.06); add(rb(0.07, 0.17, 0.09, 0.03), dark, 0, -0.12, 0.04); add(rb(0.05, 0.035, 0.2, 0.015), dark, 0, 0.068, -0.05);
   for (let i = 0; i < 3; i++) add(once('ring' + i, () => new THREE.TorusGeometry(0.052 - i * 0.008, 0.009, 6, 16)), hot, 0, 0, -0.25 - i * 0.05); add(once('tip', () => new THREE.IcosahedronGeometry(0.026, 1)), hot, 0, 0, -0.38);
-  g.userData.level = (n) => hot.color.set(ZAP[n]).multiplyScalar(1.5); return g;
+  g.userData.level = (n) => hot.color.set(ZAP[n]).multiplyScalar(1.5); const plain = [...g.children], grip = plain[1]; let toy = null;
+  g.userData.kind = (i) => { toy?.removeFromParent(); toy = wear('gun', i); plain.forEach((o) => { o.visible = !toy || o === grip; }); if (toy) g.add(toy); }; return g;
 }
 export function makeBoard(color) {
   const g = new THREE.Group(), top = new THREE.Mesh(rb(0.5, 0.08, 1.7, 0.04), polish(new THREE.MeshLambertMaterial({ color }))), glow = new THREE.Mesh(rb(0.38, 0.05, 1.45, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color('#8fe3ff').multiplyScalar(1.6) })); glow.position.y = -0.05; g.add(top, glow);
-  const stripe = new THREE.Mesh(rb(0.12, 0.02, 1.5, 0.008), new THREE.MeshLambertMaterial({ color: '#ffffff' })); stripe.position.y = 0.045; g.add(stripe); g.userData.paint = top.material; return g;
+  const stripe = new THREE.Mesh(rb(0.12, 0.02, 1.5, 0.008), new THREE.MeshLambertMaterial({ color: '#ffffff' })); stripe.position.y = 0.045; g.add(stripe); g.userData.paint = top.material; const plain = [...g.children]; let toy = null;
+  g.userData.kind = (i) => { toy?.removeFromParent(); toy = wear('board', i); plain.forEach((o) => { o.visible = !toy; }); if (toy) g.add(toy); }; return g;
 }
 // Bit, the little companion drone.
 export function makeBit() {
@@ -27,11 +29,12 @@ export function makeBit() {
   return g;
 }
 
-export function makeAvatar(color) {
+export function makeAvatar(look = 0) {
+  const color = typeof look === 'string' ? look : SUITS[look].c;
   const g = new THREE.Group(), M = (c) => polish(new THREE.MeshLambertMaterial({ color: c }), { k: 0.55 });
   const suit = M(color), white = M('#f3f1ee'), dark = M('#34315a'), visor = polish(new THREE.MeshLambertMaterial({ color: '#1d3f78', emissive: '#0d2348' }), { rim: '#9fe6ff', k: 1.6 }), shine = new THREE.MeshBasicMaterial({ color: '#d8f6ff' }), light = new THREE.MeshBasicMaterial({ color: new THREE.Color('#8fe3ff').multiplyScalar(1.5) });
   const put = (p, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
-  const tilt = new THREE.Group(), body = new THREE.Group(); g.add(tilt); tilt.add(body); const chest = new THREE.Group(); chest.position.y = 0.8; body.add(chest);
+  const tilt = new THREE.Group(), body = new THREE.Group(); g.add(tilt); tilt.rotation.order = 'YXZ'; tilt.add(body); const chest = new THREE.Group(); chest.position.y = 0.8; body.add(chest);
   put(chest, rb(0.52, 0.56, 0.34, 0.13, 0.84), white, 0, 0.23, 0); put(chest, rb(0.55, 0.15, 0.37, 0.07), suit, 0, 0.42, 0); put(body, rb(0.44, 0.17, 0.31, 0.07), dark, 0, 0.77, 0);
   put(chest, rb(0.24, 0.15, 0.06, 0.03), suit, 0, 0.21, -0.16); put(chest, once('led', () => new THREE.SphereGeometry(0.022, 8, 6)), light, -0.055, 0.22, -0.195); put(chest, once('led2', () => new THREE.SphereGeometry(0.022, 8, 6)), new THREE.MeshBasicMaterial({ color: new THREE.Color('#5dffb0').multiplyScalar(1.4) }), 0.0, 0.22, -0.195); put(chest, rb(0.05, 0.02, 0.02, 0.008), light, 0.062, 0.22, -0.193);
   put(chest, rb(0.42, 0.5, 0.21, 0.08, 0.9), suit, 0, 0.27, 0.26); put(chest, rb(0.24, 0.09, 0.05, 0.02), white, 0, 0.38, 0.37); const flames = []; for (const s of [-1, 1]) { put(chest, once('noz', () => new THREE.CylinderGeometry(0.05, 0.075, 0.12, 10)), dark, s * 0.12, -0.03, 0.27); const f = put(chest, once('flame', () => new THREE.ConeGeometry(0.07, 0.42, 9).rotateX(Math.PI).translate(0, -0.2, 0)), flameM, s * 0.12, -0.08, 0.27); f.visible = false; flames.push(f); }
@@ -43,17 +46,22 @@ export function makeAvatar(color) {
   for (const a of [aL, aR]) put(a.low, once('hand', () => new THREE.SphereGeometry(0.088, 12, 9)), dark, 0, -0.3, 0); for (const l of [lL, lR]) put(l.low, rb(0.2, 0.13, 0.32, 0.05), dark, 0, -0.35, -0.045);
   const zap = makeZapper(); zap.position.set(0, -0.36, -0.02); zap.rotation.x = -Math.PI / 2; zap.visible = false; aR.low.add(zap); const board = makeBoard(color); board.visible = false; board.position.y = 0.16; tilt.add(board);
   let ph = 0, waveT = 0, bit = null, T = Math.random() * 9, air0 = false, squash = 0, yaw0 = null, leanZ = 0;
+  // put on a suit: its colours, and whatever sits on the helmet and the back
+  let on = 0, gear = [], hue = new THREE.Color(), flopA = 0, flopY = 0, bonkT = 0; const mats = [suit, white, dark, visor];
+  const setSuit = (i) => { on = i; const s = SUITS[i]; suit.color.set(s.c); board.userData.paint.color.set(s.c); white.color.set(s.w || '#f3f1ee'); dark.color.set(s.d || '#34315a'); visor.color.set(s.v || '#1d3f78'); visor.emissive.set(s.v ? s.v : '#0d2348').multiplyScalar(s.v ? 0.45 : 1); light.color.set(s.glow || '#8fe3ff').multiplyScalar(1.5); for (const m of mats) { m.transparent = !!s.see; m.opacity = s.see || 1; } for (const o of gear) o.removeFromParent(); gear = [['head', head], ['back', chest]].map(([k, p]) => { const o = wear(k, i); if (o) p.add(o); return o; }).filter(Boolean); };
   const to = (o, v, mix, ax = 'x') => { o.rotation[ax] += (v - o.rotation[ax]) * mix; };
+  if (typeof look !== 'string') setSuit(look);
   return {
-    group: g, zap, wave: () => { waveT = 2.2; }, setColor: (c) => { suit.color.set(c); board.userData.paint.color.set(c); },
-    // o: board, aim, dance, jet, look (pitch), sit, air, bit
+    group: g, zap, wave: () => { waveT = 2.2; }, setSuit, setBoard: (i) => board.userData.kind(i), setGun: (i, l) => { zap.userData.kind(i); if (l !== undefined) zap.userData.level(l); },
+    // o: board, aim, dance, jet, look (pitch), sit, air, bit, flop (limp and tumbling), bonk (helmet first)
     update(dt, speed, o = {}) {
-      T += dt; const { air, look = 0, sit, board: ride, aim, dance, jet } = o, run = Math.max(0, Math.min(1, (speed - 4.6) / 2.6)), k = Math.min(1, speed / 3), mix = 1 - Math.exp(-dt * 13), slow = 1 - Math.exp(-dt * 7);
+      T += dt; const { air, look = 0, sit, board: ride, aim: aims, dance, jet, flop, bonk } = o, aim = aims && !flop && !bonk, run = Math.max(0, Math.min(1, (speed - 4.6) / 2.6)), k = Math.min(1, speed / 3), mix = 1 - Math.exp(-dt * 13), slow = 1 - Math.exp(-dt * 7);
       ph += dt * (4.6 + speed * 1.15) * (speed > 0.2 ? 1 : 0); const S = Math.sin(ph), C = Math.cos(ph), still = 1 - k;
       if (air0 && !air) squash = 1; air0 = air; squash = Math.max(0, squash - dt * 4.5); const turn = yaw0 === null ? 0 : Math.atan2(Math.sin(g.rotation.y - yaw0), Math.cos(g.rotation.y - yaw0)) / Math.max(dt, 0.001); yaw0 = g.rotation.y; leanZ += (Math.max(-0.4, Math.min(0.4, turn * 0.05 * k * (ride ? 2 : 1))) - leanZ) * slow;
       zap.visible = !!aim && !sit; board.visible = !!ride && !sit; flames.forEach((f, i) => { f.visible = !!jet; f.scale.y = 0.7 + Math.sin(T * 40 + i * 2) * 0.3; });
       let y = 0, lean = 0, cy = 0, cz = 0, hz = 0;
-      if (sit) { for (const l of [lL, lR]) { to(l.top, 1.5, mix); to(l.low, -1.5, mix); } for (const a of [aL, aR]) { to(a.top, 0.5, mix); to(a.low, 0.5, mix); to(a.top, 0, mix, 'z'); } y = -0.3; }
+      if (flop) { const w = 0.35 + Math.min(1.2, speed * 0.12), f = (k) => Math.sin(T * (7 + k * 1.7) + k * 2) * w; to(aL.top, 1.4 + f(1), mix); to(aR.top, 1.2 + f(2), mix); to(aL.low, 0.4 + f(3) * 0.5, mix); to(aR.low, 0.4 + f(4) * 0.5, mix); to(aL.top, -0.9 + f(2) * 0.5, mix, 'z'); to(aR.top, 0.9 + f(5) * 0.5, mix, 'z'); to(lL.top, 0.2 + f(3), mix); to(lR.top, 0.1 + f(1), mix); to(lL.low, -0.6 + f(5) * 0.4, mix); to(lR.low, -0.5 + f(2) * 0.4, mix); hz = f(4) * 0.5; }
+      else if (sit) { for (const l of [lL, lR]) { to(l.top, 1.5, mix); to(l.low, -1.5, mix); } for (const a of [aL, aR]) { to(a.top, 0.5, mix); to(a.low, 0.5, mix); to(a.top, 0, mix, 'z'); } y = -0.3; }
       else if (dance) { const b = T * 7.4, s1 = Math.sin(b / 2), m = Math.floor(T / 3.4) % 3; y = Math.abs(Math.sin(b / 2)) * 0.09 - 0.04; cy = s1 * 0.35; cz = s1 * 0.12; hz = -s1 * 0.2;
         to(lL.top, 0.25 + s1 * 0.3, mix); to(lR.top, 0.25 - s1 * 0.3, mix); to(lL.low, -0.45 - s1 * 0.3, mix); to(lR.low, -0.45 + s1 * 0.3, mix);
         if (m === 0) { to(aL.top, 2.5 + s1 * 0.4, mix); to(aR.top, 2.5 - s1 * 0.4, mix); to(aL.low, 0.4, mix); to(aR.low, 0.4, mix); } else if (m === 1) { to(aL.top, 1.2 + s1 * 0.8, mix); to(aR.top, 1.2 - s1 * 0.8, mix); to(aL.low, 1.4, mix); to(aR.low, 1.4, mix); } else { to(aL.top, s1 > 0 ? 2.8 : 0.3, mix); to(aR.top, s1 > 0 ? 0.3 : 2.8, mix); to(aL.low, 0.1, mix); to(aR.low, 0.1, mix); } to(aL.top, m === 1 ? 0 : -0.35, mix, 'z'); to(aR.top, m === 1 ? 0 : 0.35, mix, 'z'); }
@@ -66,7 +74,11 @@ export function makeAvatar(color) {
       }
       if (aim && !sit && !dance) { to(aR.top, 1.45 + look, 0.6); to(aR.low, 0.08, 0.6); to(aR.top, 0, 0.6, 'z'); if (!ride) { to(aL.top, 1.25 + look, 0.5); to(aL.low, 0.5, 0.5); to(aL.top, 0.55, 0.5, 'z'); cy *= 0.2; } }
       if (waveT > 0) { waveT -= dt; aR.top.rotation.x = 2.7; aR.low.rotation.x = 0.3; aR.top.rotation.z = 0.2 + Math.sin(waveT * 11) * 0.35; }
-      body.position.y += (y - body.position.y) * Math.min(1, dt * 24); tilt.rotation.z = leanZ; tilt.rotation.x += (lean - tilt.rotation.x) * slow; to(chest, cy, slow, 'y'); to(chest, cz, slow, 'z'); to(head, look * 0.6 - lean * 0.7, mix); to(head, -cy * 0.8 + Math.sin(T * 0.37) * 0.22 * still * (sit || dance ? 0 : 1), slow, 'y'); to(head, hz, slow, 'z'); const q = 1 - squash * 0.08; body.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
+      body.position.y += (y - body.position.y) * Math.min(1, dt * 24); tilt.rotation.z = leanZ;
+      if (flop) { flopA -= dt * (air ? Math.min(11, 3 + speed * 0.8) : 0); if (!air) { const want = Math.round((flopA - 1.45) / 6.283) * 6.283 + 1.45, w2 = Math.round((flopA + 1.45) / 6.283) * 6.283 - 1.45; flopA += ((Math.abs(want - flopA) < Math.abs(w2 - flopA) ? want : w2) - flopA) * Math.min(1, dt * 9); } flopY += ((air ? 0 : 0.62) - flopY) * Math.min(1, dt * 12); tilt.rotation.x = flopA; tilt.position.set(0, 0.85 - Math.cos(flopA) * 0.85 - flopY, -Math.sin(flopA) * 0.85); }
+      else { if (flopA || flopY) { flopA = Math.atan2(Math.sin(flopA), Math.cos(flopA)); tilt.rotation.x = flopA; flopA = flopY = 0; } bonkT = bonk ? 1 : Math.max(0, bonkT - dt * 5); tilt.position.multiplyScalar(Math.exp(-dt * 12)); tilt.rotation.x += ((bonk ? -1.0 : lean) - tilt.rotation.x) * (bonk ? Math.min(1, dt * 26) : slow); }
+      if (SUITS[on].fx === 'disco') { hue.setHSL((T * 0.25) % 1, 0.85, 0.6); suit.color.copy(hue); visor.color.setHSL((T * 0.25 + 0.5) % 1, 0.9, 0.6); } else if (SUITS[on].fx === 'stars') { suit.emissive.setHSL(0.72 + Math.sin(T) * 0.08, 0.8, 0.12 + Math.sin(T * 2.3) * 0.05); } else if (suit.emissive.r + suit.emissive.b) suit.emissive.set(0);
+       to(chest, cy, slow, 'y'); to(chest, cz, slow, 'z'); to(head, flop ? 0 : bonk ? -0.5 : look * 0.6 - lean * 0.7, mix); to(head, -cy * 0.8 + Math.sin(T * 0.37) * 0.22 * still * (sit || dance ? 0 : 1), slow, 'y'); to(head, hz, slow, 'z'); const q = 1 - squash * 0.08; body.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
       if (!!o.bit !== !!bit) { if (o.bit) { bit = makeBit(); g.add(bit); } else { bit.removeFromParent(); bit = null; } } if (bit) { bit.position.set(0.62 + Math.sin(T * 0.8) * 0.08, 1.75 + Math.sin(T * 2.1) * 0.08, 0.25); bit.rotation.set(Math.sin(T * 1.3) * 0.1, Math.sin(T * 0.7) * 0.5, 0); }
     },
   };

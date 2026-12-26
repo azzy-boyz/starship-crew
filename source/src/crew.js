@@ -1,6 +1,6 @@
 // Other players: their astronauts, name tags and speech bubbles, plus the crew panel.
 import * as THREE from 'three';
-import { makeAvatar, SUITS } from './avatar.js';
+import { makeAvatar } from './avatar.js';
 import { shadow } from './fx.js';
 import { net, sendMe, sendCrew, visit, tidyCode, showCode, REALMS, REALM_MAX, realmCount, joinRealm, mute, isFriend, canAsk, answerAsk, quiet, report } from './net.js';
 
@@ -17,11 +17,12 @@ function label(text, bubble) {
 }
 const drop = (o) => { o?.removeFromParent(); o?.material.map.dispose(); o?.material.dispose(); };
 
+const dress = (av, p) => { av.setSuit(p.suit); av.setBoard(p.board || 0); av.setGun(p.gun || 0); };
 export function addOther(p, parent) {
   const old = others.get(p.id);
-  if (old) { old.av.setColor(SUITS[p.suit][1]); if (old.name !== p.name) { drop(old.tag); old.name = p.name; old.tag = label(p.name); old.tag.position.y = 2.02; old.av.group.add(old.tag); } return; }
-  const av = makeAvatar(SUITS[p.suit][1]), tag = label(p.name); tag.position.y = 2.02; av.group.add(tag); av.group.visible = false; parent.add(av.group);
-  others.set(p.id, { av, tag, name: p.name, buf: [], pos: av.group.position, speed: 0, face: 0, look: 0, flags: 0 });
+  if (old) { dress(old.av, p); if (old.name !== p.name) { drop(old.tag); old.name = p.name; old.tag = label(p.name); old.tag.position.y = 2.02; old.av.group.add(old.tag); } return; }
+  const av = makeAvatar(p.suit), tag = label(p.name); tag.position.y = 2.02; av.group.add(tag); av.group.visible = false; parent.add(av.group);
+  dress(av, p); others.set(p.id, { av, tag, name: p.name, buf: [], pos: av.group.position, speed: 0, face: 0, look: 0, flags: 0 });
 }
 export function removeOther(id) {
   const o = others.get(id); if (!o) return; drop(o.tag); drop(o.bubble); o.av.group.removeFromParent();
@@ -41,7 +42,7 @@ export function tickOthers(dt, out, ground) {
     const first = !o.init, L = (i) => p[i] + (q[i] - p[i]) * k; o.init = true; o.av.group.visible = !!(o.flags & 4) === !!out; o.pos.set(L(1), L(2), L(3));
     const d = Math.atan2(Math.sin(q[4] - p[4]), Math.cos(q[4] - p[4])); o.av.group.rotation.y = p[4] + d * k; o.look = L(5); o.flags = q[6];
     const v = first || dt <= 0 ? 0 : Math.min(8, Math.hypot(o.pos.x - px, o.pos.z - pz) / dt); o.speed += (v - o.speed) * Math.min(1, dt * 10);
-    const f = o.flags; o.av.update(dt, o.speed, { air: !!(f & 1), look: o.look, sit: !!(f & 2), board: !!(f & 8), aim: !!(f & 16), dance: !!(f & 32), jet: !!(f & 64), bit: !!(f & 128) }); if (o.av.group.visible && !(f & 2)) shadow(o.pos.x, f & 1 && ground ? ground(o.pos.x, o.pos.z) : o.pos.y, o.pos.z, 0.6, out ? ground : null); if (o.bubble && (o.bubbleT -= dt) <= 0) { drop(o.bubble); o.bubble = null; }
+    const f = o.flags; o.av.update(dt, o.speed, { air: !!(f & 1), look: o.look, sit: !!(f & 2), board: !!(f & 8), aim: !!(f & 16), dance: !!(f & 32), jet: !!(f & 64), bit: !!(f & 128), flop: !!(f & 256), bonk: !!(f & 512) }); if (o.av.group.visible && !(f & 2)) shadow(o.pos.x, f & 1 && ground ? ground(o.pos.x, o.pos.z) : o.pos.y, o.pos.z, 0.6, out ? ground : null); if (o.bubble && (o.bubbleT -= dt) <= 0) { drop(o.bubble); o.bubble = null; }
   }
 }
 
@@ -64,7 +65,7 @@ export function refreshRealms() {
   if (!realms) return; const { l, g } = realms; l.replaceChildren(); if (!net.on) return l.append(el('p', 'Connecting. If this takes long, check your internet.', 'note'));
   REALMS.forEach((n, i) => { const c = realmCount(i), here = net.realm === i, r = row(n, here ? 'You are here' : c ? `${c} playing` : 'Empty', ...(here ? [] : [btn(c >= REALM_MAX ? 'Full' : 'Join', () => { g.close(); joinRealm(i); }, c && c < REALM_MAX ? 'main' : '')])); r.classList.toggle('online', c > 0); l.append(r); });
 }
-const PLACE = { space: 'in open space', verdant: 'at Verdant Hollow', cinder: 'at Cinder Reach', frost: 'at Frostfall', echo: 'at the Unknown Signal' };
+const PLACE = { space: 'in open space', home: 'at Wobbleton', verdant: 'at Verdant Hollow', cinder: 'at Cinder Reach', frost: 'at Frostfall', echo: 'at the Unknown Signal' };
 export const status = (f) => (!f.online ? 'Offline' : `Online${f.realm >= 0 ? `, in the ${REALMS[f.realm]} realm` : f.here ? ', on your ship' : f.at ? `, on ${f.at}'s ship` : ''}${f.loc ? `, ${PLACE[f.loc]}` : ''}`);
 // The friend button for someone on board, whatever stage the two of you are at.
 const friendly = (p) => (isFriend(p) || (!p.e && net.realm >= 0) ? [] : p.wants ? [btn('Accept', () => answerAsk(p.id, true), 'main'), btn('No', () => answerAsk(p.id, false))] : canAsk(p) || !p.asked ? [btn('Add friend', () => sendCrew({ t: 'befriend', id: p.id }))] : [Object.assign(btn('Asked', () => {}), { disabled: true })]);

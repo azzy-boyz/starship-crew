@@ -4,6 +4,7 @@ import { makeVerdant, LIFT, GROUND } from './verdant.js';
 import { makeCinder } from './cinder.js';
 import { makeFrost } from './frost.js';
 import { makeEcho } from './echo.js';
+import { makeHome } from './home.js';
 import * as quests from './quests.js';
 import { makeExtras } from './extras.js';
 import { clearLoot } from './action.js';
@@ -14,7 +15,7 @@ import { net, sendCrew, shipLoc } from './net.js';
 import * as audio from './audio.js';
 const { sfx } = audio;
 
-const END = new THREE.Color('#bfe8ff'); const MAKE = { verdant: makeVerdant, cinder: makeCinder, frost: makeFrost, echo: makeEcho }, built = {}, Q = {}, safe = new THREE.Vector3();
+const END = new THREE.Color('#bfe8ff'); const MAKE = { verdant: makeVerdant, cinder: makeCinder, frost: makeFrost, echo: makeEcho, home: makeHome }, built = {}, Q = {}, safe = new THREE.Vector3();
 let G, V = null, warp = null, zoneName = '', safeT = 0;
 export const has = (k) => !!G.W.flags[k];
 export const world = () => V;
@@ -35,7 +36,7 @@ export function setupVoyage(game) {
 function build(loc) {
   if (!MAKE[loc]) return; if (!built[loc]) {
     const w = built[loc] = MAKE[loc](G.isTouch), T = (p, l, a, o = {}) => G.thing(p, l, a, { ...o, out: true, when: () => G.W.loc === loc && (!o.when || o.when()) }); w.group.visible = false; G.scene.add(w.group); w.fogO = new THREE.FogExp2(...(w.fog || ['#16324f', 0.0135]));
-    T([LIFT[0], GROUND + 1.2, LIFT[1]], () => 'Ride the light up to the ship', () => goIn(), { r: 3.2 }); Q[loc] = quests[loc](G, w, T); w.x = makeExtras(loc, w, G, T);
+    T([LIFT[0], GROUND + 1.2, LIFT[1]], () => 'Ride the light up to the ship', () => goIn(), { r: 3.2 }); Q[loc] = quests[loc]?.(G, w, T) || { goal: () => '' }; w.x = makeExtras(loc, w, G, T); w.setup?.(G, T, w.x); w.stuff.done();
   }
   if (V && V !== built[loc]) V.group.visible = false; V = built[loc];
 }
@@ -47,8 +48,8 @@ export function place(menu) {
   G.inside.visible = !menu && !G.S.out; G.hull.visible = !!(menu || G.S.out); G.people.visible = !menu; audio.wild(at && G.S.out ? G.W.loc : ''); audio.engine(!G.W.powered ? 0.1 : G.S.out ? 0.03 : 0.42);
 }
 const blink = () => { const f = G.$('fade'); f.style.transition = 'none'; f.classList.add('on'); void f.offsetWidth; f.style.transition = ''; setTimeout(() => f.classList.remove('on'), 120); };
-export function goOut(quiet) { const { S, P } = G; build(G.W.loc); P.fly = null; clearShots(); S.out = true; S.seat = null; const a = Math.random() * 1.6 - 0.8; P.pos.set(LIFT[0] + 3.2 * Math.cos(a), GROUND, 3.2 * Math.sin(a)); P.vel.set(0, 0, 0); P.yaw = P.face = -Math.PI / 2; P.pitch = 0; zoneName = ''; safe.copy(P.pos); if (!quiet) { blink(); sfx.air(); } place(); G.objective(); }
-export function goIn(quiet) { const { S, P } = G; S.out = false; P.fly = null; G.setBoard(false); clearLoot(); clearShots(); V?.x?.stop(); P.pos.set(6.3, 0, -2.5); P.vel.set(0, 0, 0); P.yaw = P.face = Math.PI / 2; P.pitch = 0; S.room = ''; if (!quiet) { blink(); sfx.air(); } place(); G.objective(); }
+export function goOut(quiet) { const { S, P } = G; build(G.W.loc); P.fly = null; P.flop = null; clearShots(); S.out = true; S.seat = null; const a = Math.random() * 1.6 - 0.8; P.pos.set(LIFT[0] + 3.2 * Math.cos(a), GROUND, 3.2 * Math.sin(a)); P.vel.set(0, 0, 0); P.yaw = P.face = -Math.PI / 2; P.pitch = 0; zoneName = ''; safe.copy(P.pos); if (!quiet) { blink(); sfx.air(); } place(); G.objective(); }
+export function goIn(quiet) { const { S, P } = G; S.out = false; P.fly = null; P.flop = null; V?.stuff?.drop(); V?.leave?.(); G.setBoard(false); clearLoot(); clearShots(); V?.x?.stop(); P.pos.set(6.3, 0, -2.5); P.vel.set(0, 0, 0); P.yaw = P.face = Math.PI / 2; P.pitch = 0; S.room = ''; if (!quiet) { blink(); sfx.air(); } place(); G.objective(); }
 
 // ---------- jumping
 export function askJump(to) {
@@ -63,7 +64,7 @@ export function askJump(to) {
 let rested = 0; const LEAVE = 15;
 export function departure(to, name, id) { const { S } = G; if (S.jump || S.leave) return; S.leave = { to, id, t: LEAVE, said: false }; sfx.beep(); G.toast(`${name || 'You'} set a course for ${LABEL[to]}. Leaving in ${LEAVE} seconds.${S.out ? ' Get back to the ship!' : ''}`); G.objective(); }
 export function jump(to, name) { const { S } = G; S.leave = null; if (S.out) goIn(); S.lock = 'in'; S.jump = { t: 0, to, go: false, n: 0 }; sfx.jump(); G.toast(name ? `${name} set a course for ${LABEL[to]}. Hold on!` : `Course set for ${LABEL[to]}. Hold on!`); }
-export const LABEL = { space: 'open space', verdant: 'Verdant Hollow', cinder: 'Cinder Reach', frost: 'Frostfall', echo: 'the Unknown Signal' };
+export const LABEL = { space: 'open space', home: 'Wobbleton', verdant: 'Verdant Hollow', cinder: 'Cinder Reach', frost: 'Frostfall', echo: 'the Unknown Signal' };
 export const pieces = () => ['v.box', 'c.map', 'f.map'].filter(has).length;
 // Why a world cannot be reached yet, or nothing if it can. In a realm the three worlds are always open.
 export function shut(to) {
@@ -74,9 +75,9 @@ export function arrive(loc) { rested = performance.now() + 45000; G.S.jump = nul
 
 export function goal() {
   const { W, S } = G; if (S.jump) return `Jumping to ${LABEL[S.jump.to]}.`; if (S.leave) return `Leaving for ${LABEL[S.leave.to]} in a few seconds.${S.out ? ' Get back to the ship!' : ''}`;
-  if (W.loc !== 'space') return Q[W.loc]?.goal() || ''; if (has('e.done')) return 'The ship knows its way home. Every world is open, so go and explore.';
+  if (W.loc !== 'space') return W.loc === 'home' ? 'Welcome home! Play games, visit the shop, and look for golden eggs.' : Q[W.loc]?.goal() || ''; if (has('e.done')) return 'The ship knows its way home. Every world is open, so go and explore.';
   if (has('f.heart') && !has('f.done')) return 'Take the Frost Pearl to the star map, on the Bridge.'; if ((has('v.heart') && !has('v.done')) || (has('c.heart') && !has('c.done'))) return 'Put what you found in the reactor, in the Engine Room.';
-  if (!has('v.done')) return 'Set a course for Verdant Hollow on the star map, on the Bridge.'; if (!has('c.done')) return 'Set a course for Cinder Reach on the star map.'; if (!has('f.done')) return 'Set a course for Frostfall on the star map.';
+  if (!has('v.done')) return 'Set a course for Verdant Hollow on the star map, on the Bridge. Or start at your home world, Wobbleton.'; if (!has('c.done')) return 'Set a course for Cinder Reach on the star map.'; if (!has('f.done')) return 'Set a course for Frostfall on the star map.';
   if (pieces() === 3) return 'The map is whole. Follow the Unknown Signal on the star map.'; const at = [['v.box', 'Verdant Hollow'], ['c.map', 'Cinder Reach'], ['f.map', 'Frostfall']].filter(([k]) => !has(k)).map(([, n]) => n); return `A secret is still hidden on ${at.join(' and ')}. You have ${pieces()} of 3 map pieces.`;
 }
 
@@ -86,7 +87,7 @@ export const heardNote = (n) => { if (V && G.S.out && G.W.loc !== 'space') Q[G.W
 // Lava throws you back to the last safe place you stood.
 function hazards(dt) {
   const { P } = G; if (V.LAVA === undefined) return; const y = V.height(P.pos.x, P.pos.z); if ((safeT -= dt) < 0 && P.ground && P.pos.y > V.LAVA + 1.1 && (Math.abs(P.pos.y - y) < 0.1 && y > V.LAVA + 1.3) && !V.stampers.some((s) => Math.abs(s.x - P.pos.x) < 2.5 && Math.abs(P.pos.z - V.MINE[1]) < 5)) { safeT = 0.4; safe.copy(P.pos); }
-  if (P.pos.y < V.LAVA + 0.35) { P.pos.copy(safe); P.vel.set(0, 3.5, 0); P.ground = false; G.setBoard(false); blink(); sfx.sizzle(); G.S.shake = 0.35; G.toast('Hot, hot, hot! The lava throws you back.'); }
+  if (P.pos.y < V.LAVA + 0.35) { P.flop = null; P.pos.copy(safe); P.vel.set(0, 3.5, 0); P.ground = false; G.setBoard(false); blink(); sfx.sizzle(); G.S.shake = 0.35; G.toast('Hot, hot, hot! The lava throws you back.'); }
 }
 
 export function tick(dt, T, eye, dir, px) {
@@ -102,7 +103,7 @@ export function tick(dt, T, eye, dir, px) {
   }
   if (!V?.group.visible) return; V.update(dt, T, has, eye, S.out, px, P); if (!S.out) return;
   const name = V.region(P.pos.x, P.pos.z, P.pos.y); if (name !== zoneName) { zoneName = name; S.room = ''; G.$('room').textContent = name; }
-  if (!P.fly) hazards(dt); Q[W.loc].tick?.(dt, T, eye, dir); V.x.tick(dt);
+  if (!P.fly) hazards(dt); Q[W.loc].tick?.(dt, T, eye, dir); if (S.mode !== 'menu') V.x.tick(dt);
 }
 export const crateAct = () => {
   if (has('v.box')) return G.log('The black crate', ['A small music box turns slowly. Four slow notes.', 'Beside it is a piece of a star map, one of three. The other two are hidden on other worlds.']);

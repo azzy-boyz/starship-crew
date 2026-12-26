@@ -1,0 +1,27 @@
+// Silly points: knocking things about in a row builds a combo that pays out in stardust, and there is a list of
+// silly things to try.
+import * as audio from './audio.js';
+let G, pts = 0, n = 0, t = 0, last = '', seen = {};
+// [id, what to do, how many, reward, what is counted]
+export const LIST = [
+  ['knock1', 'Knock over 25 things', 25, 8, 'knock'], ['knock2', 'Knock over 250 things', 250, 40, 'knock'], ['bonk', 'Bonk 20 things with your helmet', 20, 10, 'bonk'], ['flop', 'Flop onto the ground 5 times', 5, 6, 'flop'],
+  ['blown', 'Get blown up by a fizz barrel', 1, 10, 'blown'], ['boom', 'Set off 10 fizz barrels', 10, 18, 'boom'], ['splat', 'Splat 15 breakable things', 15, 12, 'splat'], ['gnome', 'Bother 20 gnomes', 20, 15, 'gnome'],
+  ['gnomefly', 'Send a gnome flying 20 metres', 1, 15, 'gnomefly'], ['duck', 'Make 15 rubber ducks squeak', 15, 12, 'duck'], ['splash', 'Knock 5 things into water', 5, 10, 'splash'], ['toss', 'Pick up and throw 15 things', 15, 10, 'toss'],
+  ['combo', 'Get a 15 thing combo', 15, 15, 'combo', 1], ['big', 'Score 1000 points in one combo', 1000, 25, 'big', 1], ['air', 'Stay in the air for 4 seconds while flopping', 4, 15, 'air', 1], ['roll', 'Flop 60 metres in one go', 60, 20, 'roll', 1],
+  ['spin', 'Do a full spin on your hoverboard', 360, 12, 'spin', 1], ['spin2', 'Do a triple spin', 1080, 35, 'spin', 1], ['foe', 'Bonk a troublemaker', 1, 8, 'bonkfoe'], ['friend', 'Bonk another player', 1, 10, 'bonkpal'], ['zip', 'Ride 3 different zip lines', 3, 15, 'zip'],
+  ['domino', 'Topple all the giant dominoes', 1, 12, 'domino'], ['geyser', 'Ride a gust of air up high', 1, 8, 'gust'], ['strike', 'Knock down all 10 pins with one ball', 1, 20, 'strike'], ['games', 'Win a gold medal in 3 games in Wobbleton', 3, 30, 'golds'], ['eggs', 'Find 5 golden eggs in Wobbleton', 5, 25, 'eggs'],
+];
+export function setupMischief(game) { G = game; G.save.fun ||= {}; G.save.did ||= {}; }
+const pay = () => LIST.filter(([id, , need, , k]) => !G.save.did[id] && (G.save.fun[k] || 0) >= need).forEach(([id, what, , dust]) => { G.save.did[id] = 1; G.save.dust += dust; G.store(); setTimeout(() => { audio.sfx.win(); G.toast(`Silly thing done: ${what}! +${dust} stardust`); }, 700); });
+export function count(k, by = 1) { G.save.fun[k] = (G.save.fun[k] || 0) + by; pay(); }
+export function best(k, v) { if (v > (G.save.fun[k] || 0)) { G.save.fun[k] = Math.floor(v); pay(); } }
+// A new kind of thing within a combo is worth more than the same thing again.
+export function score(name, p) { if (!p || !G.S.out) return; const same = (seen[name] = (seen[name] || 0) + 1); n++; pts += Math.max(1, Math.round(p / Math.min(4, 1 + (same - 1) * 0.25))); last = name; t = 2.8; best('combo', n); const e = G.$('combo'); e.hidden = false; e.firstChild.textContent = `${pts}`; e.lastChild.textContent = n > 1 ? `${name}, ${n} in a row` : name; e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
+export function tick(dt) {
+  if (!n || (t -= dt) > 0) return; const total = Math.round(pts * (1 + Math.min(n, 30) * 0.05)), dust = Math.min(20, Math.floor(total / 90)); best('big', total); G.save.fun.points = (G.save.fun.points || 0) + total; n = pts = 0; seen = {}; last = '';
+  const e = G.$('combo'); if (dust) { G.save.dust += dust; audio.sfx.pick(); e.firstChild.textContent = `+${dust} stardust`; e.lastChild.textContent = `${total} silly points`; setTimeout(() => { if (!n) e.hidden = true; }, 1600); } else e.hidden = true; G.store();
+}
+export function panel() {
+  const { el, save } = G; G.panel('Silly things to do', (b) => { const done = LIST.filter((q) => save.did[q[0]]).length; b.append(el('p', `${done} of ${LIST.length} done. You have ${save.fun.points || 0} silly points in all.`)); for (const [id, what, need, dust, k] of [...LIST].sort((a, c) => (save.did[a[0]] || 0) - (save.did[c[0]] || 0))) { const r = el('div', '', 'person'), w = el('div'), have = Math.min(need, save.fun[k] || 0); w.append(el('b', what), el('span', save.did[id] ? 'Done' : need > 1 ? `${have} of ${need}` : 'Not yet')); r.append(w, el('span', save.did[id] ? 'Paid' : `${dust} stardust`)); if (save.did[id]) r.classList.add('online'); b.append(r); } });
+}
+export const showing = () => n > 0; void last;

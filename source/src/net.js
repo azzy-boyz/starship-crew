@@ -6,6 +6,7 @@
 // someone by changing the secret for everyone else. Positions go straight between the games (WebRTC) when possible.
 import { BROKERS, ICE } from './config.js';
 import { link } from './mqtt.js';
+import { SUITS, BOARDS, GUNS, clean } from './gear.js';
 
 const ALPHA = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', MAX_CREW = 8, MAX_FRIENDS = 40, MAX_ASKS = 20;
 export const net = { muted: new Set(), quiet: new Set(), reported: new Set(), on: false, code: '', friends: [], asks: [], crew: new Map(), mine: true, shipName: '', host: '', realm: -1 };
@@ -35,9 +36,9 @@ const tick = () => (clock = Math.max(Date.now(), clock + 1));
 const once = (k) => { if (seen.has(k)) return false; seen.add(k); if (seen.size > 1500) for (const x of [...seen].slice(0, 700)) seen.delete(x); return true; };
 const cleanName = (n) => (typeof n === 'string' ? n.replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14) : '') || 'Crewmate';
 export const cleanText = (s) => (typeof s === 'string' ? s.replace(/[\p{C}\u2028\u2029]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : '');
-const cleanSuit = (s) => (Number.isInteger(s) && s >= 0 && s < 7 ? s : 0);
+const cleanSuit = (s) => clean(SUITS, s), cleanBoard = (s) => clean(BOARDS, s), cleanGun = (s) => clean(GUNS, s);
 const cleanWorld = (w) => ({ e: Number.isFinite(w?.e) ? w.e : 0, cells: [0, 1, 2].map((i) => (w?.cells?.[i] ? 1 : 0)), powered: w?.powered === true, loc: LOCS.includes(w?.loc) ? w.loc : 'space', ln: Number.isFinite(w?.ln) ? w.ln : 0, flags: Object.fromEntries(Object.keys(w?.flags || {}).filter((k) => FLAG.test(k)).slice(0, 80).map((k) => [k, 1])) });
-const LOCS = ['space', 'verdant', 'cinder', 'frost', 'echo'], FLAG = /^[a-z][a-z0-9.]{0,11}$/;
+const LOCS = ['space', 'verdant', 'cinder', 'frost', 'echo', 'home'], FLAG = /^[a-z][a-z0-9.]{0,11}$/;
 const pubOk = (p) => typeof p === 'string' && /^[A-Za-z0-9+/]{87}=$/.test(p);
 const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* kept for this visit only */ } };
 // Strangers never see a typed name. In a realm everyone gets a made-up one.
@@ -45,7 +46,7 @@ const A = ['Cosmic', 'Lunar', 'Solar', 'Brave', 'Lucky', 'Quiet', 'Zippy', 'Sunn
 const alias = A[parseInt(id.slice(0, 2), 16) % 12] + ' ' + B[parseInt(id.slice(2, 4), 16) % 12];
 const who = () => (net.realm >= 0 ? { ...my(), n: alias } : my());
 const saveBook = () => { save('starship-crew-friends', book); list(); };
-const my = () => { const p = H.profile(); return { n: cleanName(p.name), s: cleanSuit(p.suit) }; };
+const my = () => { const p = H.profile(); return { n: cleanName(p.name), s: cleanSuit(p.suit), bo: cleanBoard(p.board), gu: cleanGun(p.gun) }; };
 
 const live = {};                                                              // public key -> { at, seen }: friends who are online
 function list() {
@@ -144,12 +145,12 @@ function hear(o, via) {
   if (o.k === 'p') { if (p && (via || !p.direct)) { p.seen = Date.now(); if (Array.isArray(o.p) && o.p.length === 6 && o.p.every((v) => typeof v === 'number' && Math.abs(v) < 1e4)) H.moved([o.f, ...o.p]); } return; }
   if (!once(o.f + o.m)) return;
   if (o.k === 'bye') { if (p) dropCrew(p); return; }
-  if (!p) { if (o.k !== 'hi' || net.crew.size >= (open ? 11 : MAX_CREW - 1)) return; p = { id: o.f, name: cleanName(o.n), suit: cleanSuit(o.s), tries: 0, next: 0, b: 0, seen: Date.now() }; net.crew.set(p.id, p); H.joined(p); H.changed(); hello(); }
+  if (!p) { if (o.k !== 'hi' || net.crew.size >= (open ? 11 : MAX_CREW - 1)) return; p = { id: o.f, name: cleanName(o.n), suit: cleanSuit(o.s), board: cleanBoard(o.bo), gun: cleanGun(o.gu), tries: 0, next: 0, b: 0, seen: Date.now() }; net.crew.set(p.id, p); H.joined(p); H.changed(); hello(); }
   p.seen = Date.now();
   if (o.k === 'hi') {
     if (open && Array.isArray(o.r)) o.r.slice(0, 6).forEach((i) => voteOff(i, p.id));
     if (!p.e && pubOk(o.e)) { p.e = o.e; H.changed(); }                 // the first key we see from someone is the one we keep
-    p.b = o.b | 0; p.hid = !!o.h; const n = cleanName(o.n), s = cleanSuit(o.s); if (n !== p.name || s !== p.suit) { p.name = n; p.suit = s; H.joined(p, true); H.changed(); }
+    p.b = o.b | 0; p.hid = !!o.h; const n = cleanName(o.n), s = cleanSuit(o.s), bo = cleanBoard(o.bo), gu = cleanGun(o.gu); if (n !== p.name || s !== p.suit || bo !== p.board || gu !== p.gun) { p.name = n; p.suit = s; p.board = bo; p.gun = gu; H.joined(p, true); H.changed(); }
     if (!o.w) return; const w = cleanWorld(o.w), W = ship.world; if (!open && w.e !== W.e) return;
     if (w.ln > W.ln && lnOk(w.ln)) { W.ln = w.ln; W.loc = w.loc; H.event({ t: 'arrive', loc: w.loc }); } if (open) return;                 // a realm shares only where the ship is
     if (Object.keys(w.flags).some((k) => !W.flags[k])) { Object.assign(W.flags, w.flags); H.event({ t: 'world', world: W }); }
