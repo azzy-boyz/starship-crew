@@ -1,56 +1,215 @@
-// Connection to the live server: one socket for you and your friends, one for the ship you are aboard.
-import { SERVER } from './config.js';
-const ALPHA = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-export const net = { on: false, code: '', friends: [], asks: [], crew: new Map(), ship: null, mine: true, shipName: '', you: '' };
-let secret = '', me = null, crew = null, target = '', hooks = {}, tries = { me: 0, crew: 0 }, want = false;
+// Playing with friends, without a server of our own.
+//
+// Every player has a key pair, and their crew code is a short fingerprint of the public half. Each player listens to a
+// private mailbox topic, where messages are locked to the two players involved. To visit a ship you knock on its owner's
+// mailbox. Their game answers with the ship's current secret, which locks everything said on board. The owner can remove
+// someone by changing the secret for everyone else. Positions go straight between the games (WebRTC) when possible.
+import { BROKERS, ICE } from './config.js';
+import { link } from './mqtt.js';
 
+const ALPHA = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', MAX_CREW = 8, MAX_FRIENDS = 40, MAX_ASKS = 20;
+export const net = { on: false, code: '', friends: [], asks: [], crew: new Map(), mine: true, shipName: '', host: '' };
 export const tidyCode = (s) => s.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
 export const showCode = (c) => c.slice(0, 4) + '-' + c.slice(4);
 
-export async function connect(h) {
-  hooks = h; if (!SERVER || want || !crypto.subtle) return; want = true;
-  try { secret = localStorage.getItem('starship-crew-id') || ''; } catch { /* a new identity each visit */ }
-  if (!/^[0-9a-f]{32}$/.test(secret)) { secret = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem('starship-crew-id', secret); } catch { /* same */ } }
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('starship:' + secret)));
-  net.code = [...d.slice(0, 8)].map((b) => ALPHA[b % 32]).join(''); target ||= net.code; openMe();
+let H = {}, me = null, links = [], started = false, clock = 0;
+let book = { friends: {}, asks: {}, sent: {}, blocked: {}, rel: {} };          // all keyed by public key
+const id = hex(crypto.getRandomValues(new Uint8Array(6))), seen = new Set();
+let ship = null;                                                              // { secret, key, topic, host, world }
+let knocking = null, guests = new Map();                                       // guests: public key -> their id, while hosting
+
+// ---------- small tools
+const te = new TextEncoder(), td = new TextDecoder(), EC = { name: 'ECDH', namedCurve: 'P-256' };
+function hex(b) { return [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+const b64 = (b) => btoa(String.fromCharCode(...b)), un64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+const sha = async (...a) => new Uint8Array(await crypto.subtle.digest('SHA-256', cat(...a.map((x) => (typeof x === 'string' ? te.encode(x) : x)))));
+const aes = (b) => crypto.subtle.importKey('raw', b, 'AES-GCM', false, ['encrypt', 'decrypt']);
+const seal = async (key, o) => { const iv = crypto.getRandomValues(new Uint8Array(12)); return cat(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(o))))); };
+const unseal = async (key, b) => { try { const o = JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12)))); return o && typeof o === 'object' ? o : null; } catch { return null; } };
+const codeOf = async (pub) => [...(await sha('starship-code', un64(pub))).slice(0, 8)].map((b) => ALPHA[b & 31]).join('');
+const topicOf = async (kind, x) => 'starship-crew/' + kind + '/' + hex((await sha('starship-' + kind, x)).slice(0, 16));
+const tick = () => (clock = Math.max(Date.now(), clock + 1));
+const once = (k) => { if (seen.has(k)) return false; seen.add(k); if (seen.size > 1500) for (const x of [...seen].slice(0, 700)) seen.delete(x); return true; };
+const cleanName = (n) => (typeof n === 'string' ? n.replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14) : '') || 'Crewmate';
+const cleanSuit = (s) => (Number.isInteger(s) && s >= 0 && s < 6 ? s : 0);
+const cleanWorld = (w) => ({ e: Number.isFinite(w?.e) ? w.e : 0, cells: [0, 1, 2].map((i) => (w?.cells?.[i] ? 1 : 0)), powered: w?.powered === true });
+const pubOk = (p) => typeof p === 'string' && /^[A-Za-z0-9+/]{87}=$/.test(p);
+const load = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* kept for this visit only */ } };
+const saveBook = () => { save('starship-crew-friends', book); list(); };
+const my = () => { const p = H.profile(); return { n: cleanName(p.name), s: cleanSuit(p.suit) }; };
+
+const live = {};                                                              // public key -> { at, seen }: friends who are online
+function list() {
+  net.friends = Object.entries(book.friends).map(([p, f]) => ({ code: f.code, name: f.name, online: !!live[p], at: live[p]?.at || '', here: live[p]?.host === me?.code }));
+  net.asks = Object.entries(book.asks).map(([, a]) => ({ code: a.code, name: a.name })); H.changed();
 }
-function open(role, code, onmsg, onlost) {
-  const ws = new WebSocket(`${SERVER}/ws/${role}/${code}`); let beat;
-  ws.onopen = () => { ws.send(JSON.stringify({ t: 'hello', secret, ...hooks.hello(role) })); beat = setInterval(() => ws.readyState === 1 && ws.send('ping'), 25000); };
-  ws.onmessage = (e) => { if (e.data === 'pong') return; tries[role] = 0; onmsg(JSON.parse(e.data)); };
-  ws.onclose = (e) => { clearInterval(beat); onlost(ws, e); };
-  return ws;
+const pubFor = (code, where) => Object.keys(book[where]).find((p) => book[where][p].code === code);
+
+// ---------- mailboxes
+const pair = new Map();
+async function pairKey(pub) {
+  if (!pair.has(pub)) pair.set(pub, (async () => { const k = await crypto.subtle.importKey('raw', un64(pub), EC, false, []); return aes(await sha('starship-pair', new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: k }, me.priv, 256)))); })());
+  return pair.get(pub);
 }
-const later = (role, f) => setTimeout(f, Math.min(30000, 800 * 2 ** tries[role]++) * (0.7 + Math.random() * 0.6));
-function openMe() {
-  me = open('me', net.code, (m) => {
-    if (m.t === 'me') { net.on = true; if (!crew) openCrew(); }
-    else if (m.t === 'friends') { net.friends = m.friends; net.asks = m.asks; }
-    else if (m.t === 'friend') { const f = net.friends.find((x) => x.code === m.code); if (f) { const was = f.online; Object.assign(f, m); if (!was && f.online) hooks.online(f); } }
-    else if (m.t === 'gone') net.friends = net.friends.filter((f) => f.code !== m.code);
-    else if (m.t === 'ask') { net.asks = net.asks.filter((a) => a.code !== m.code).concat({ code: m.code, name: m.name }); hooks.asked(m); }
-    else if (m.t === 'invite') hooks.invited(m); else if (m.t === 'added') hooks.added(m.why);
-    hooks.changed();
-  }, (ws, e) => { if (ws !== me) return; net.on = false; hooks.changed(); if (e.reason !== 'identity') later('me', openMe); });
+async function mail(pub, o, keep) {
+  try {
+    const b = cat(un64(me.pub), await seal(await pairKey(pub), { ...o, f: me.code, m: tick() })), box = await topicOf('box', un64(pub));
+    const t = box + '/' + (keep ? 'k' + hex((await sha(un64(me.pub))).slice(0, 8)) : 'x'); links.forEach((l) => l.pub(t, b, keep));
+  } catch { /* a broken key, nothing to send to */ }
 }
-function openCrew() {
-  let refused = '';
-  crew = open('crew', target, (m) => {
-    if (Array.isArray(m)) return hooks.moved(m);
-    if (m.t === 'no') { refused = m.why; return; }
-    if (m.t === 'ship') { const moved = net.ship === null ? !m.mine : net.ship !== target; net.ship = target; net.you = m.you; net.mine = m.mine; net.shipName = m.name; net.crew = new Map(m.crew.map((p) => [p.id, p])); hooks.boarded(m, moved); sendMe({ t: 'at', at: m.mine ? '' : m.name }); }
-    else if (m.t === 'in') { net.crew.set(m.p.id, m.p); hooks.joined(m.p, m.again); } else if (m.t === 'out') { const p = net.crew.get(m.id); net.crew.delete(m.id); hooks.left(m.id, p); }
-    else if (m.t === 'added') hooks.added(m.why); else hooks.event(m, net.crew.get(m.id)?.name);
-    hooks.changed();
-  }, (ws, e) => {
-    if (ws !== crew) return; for (const [id, p] of net.crew) hooks.left(id, p, true); net.crew.clear(); hooks.changed();
-    if (e.reason === 'replaced') return hooks.replaced();
-    if (refused) { hooks.refused(refused); if (target !== net.code) { target = net.code; openCrew(); } return; }
-    later('crew', () => { if (ws === crew) openCrew(); });
+async function openMail(topic, b) {
+  if (b.length < 100 || b.length > 6000) return; const pub = b64(b.slice(0, 65)); if (pub === me.pub) return;
+  let o; try { o = await unseal(await pairKey(pub), b.slice(65)); } catch { return; }
+  if (!o || !Number.isFinite(o.m) || !once(pub.slice(0, 24) + o.m) || o.f !== (await codeOf(pub))) return;
+  const name = cleanName(o.n), code = o.f, friend = book.friends[pub];
+  if (o.t === 'rel') {                                                         // how the sender feels about being friends
+    if (o.m <= (book.rel[pub] || 0)) return; book.rel[pub] = o.m; if (book.blocked[pub]) return saveBook();
+    if (o.st === 'ask') { if (friend || book.sent[pub]) befriend(pub, code, name, true); else if (Object.keys(book.asks).length < MAX_ASKS) { const fresh = !book.asks[pub]; book.asks[pub] = { code, name }; saveBook(); if (fresh) H.asked({ code, name }); } }
+    else if (o.st === 'ok') { if (book.sent[pub] || Date.now() - hoping < 600000) befriend(pub, code, name); }
+    else if (o.st === 'bye') { delete book.friends[pub]; delete book.asks[pub]; delete live[pub]; saveBook(); }
+  } else if (o.t === 'here' && friend) {
+    const was = live[pub]; live[pub] = { at: o.at ? cleanName(o.at) : '', host: typeof o.h === 'string' ? o.h : '', seen: Date.now() }; if (friend.name !== name) { friend.name = name; saveBook(); }
+    list(); if (!was) { here(pub); if (Date.now() - (met.get(pub) || 0) > 8000) H.online({ code, name }); }
+  } else if (o.t === 'gone' && friend) { if (live[pub]) { delete live[pub]; list(); } }
+  else if (o.t === 'invite' && friend) H.invited({ code, name });
+  else if (o.t === 'knock') answerKnock(pub, o);
+  else if (knocking && pub === knocking.pub && o.k === knocking.k) {
+    const k = knocking; if (o.t === 'no') { endKnock(); H.refused(String(o.why)); if (!ship) goHome(false); } else if (o.t === 'welcome' && /^[0-9a-f]{64}$/.test(o.key)) { endKnock(); board(o.key, { host: pub, code: k.code, name, world: cleanWorld(o.world) }); }
+  } else if (ship && !net.mine && pub === ship.host && o.m > ship.at) {        // orders only the ship's owner can give
+    ship.at = o.m; if (o.t === 'kicked') { goHome(true); H.refused('kicked'); } else if (o.t === 'rekey' && /^[0-9a-f]{64}$/.test(o.key)) await setSecret(o.key); else if (o.t === 'world') { ship.world = cleanWorld(o.world); H.event({ t: 'world', world: ship.world }); }
+  }
+}
+const met = new Map();                                                         // friends made just now need no "is online" alert
+function befriend(pub, code, name, reply) { met.set(pub, Date.now()); if (!book.friends[pub] && Object.keys(book.friends).length >= MAX_FRIENDS) return H.added('full'); const fresh = !book.friends[pub]; book.friends[pub] = { code, name }; delete book.asks[pub]; delete book.sent[pub]; delete book.blocked[pub]; saveBook(); if (reply) mail(pub, { t: 'rel', st: 'ok', n: my().n }, true); if (fresh) { H.added('friends'); here(pub); } }
+const here = (pub) => mail(pub, { t: 'here', n: my().n, at: net.mine ? '' : net.shipName, h: net.host });
+const tellFriends = () => { for (const p in book.friends) here(p); };
+
+// ---------- finding a player by code
+const cards = new Map();
+async function lookUp(code) {
+  for (const w of ['friends', 'asks']) { const p = pubFor(code, w); if (p) return p; }
+  const t = await topicOf('card', code), key = await aes(await sha('starship-card-key', code)); links.forEach((l) => l.unsub(t));
+  return new Promise((done) => {
+    const end = (p) => { cards.delete(t); links.forEach((l) => l.unsub(t)); done(p); }; const timer = setTimeout(() => end(''), 6000);
+    cards.set(t, async (b) => { const o = await unseal(key, b); if (o && pubOk(o.p) && (await codeOf(o.p)) === code) { clearTimeout(timer); end(o.p); } }); links.forEach((l) => l.sub(t));
   });
 }
-export function visit(code) { target = code; if (!net.on) return; const old = crew; crew = null; old?.close(); for (const [id, p] of net.crew) hooks.left(id, p, true); net.crew.clear(); openCrew(); }
-const send = (ws, o) => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); };
-export const sendMe = (o) => send(me, o);
-export const sendCrew = (o) => send(crew, o);
-addEventListener('online', () => { tries.me = tries.crew = 0; });
+async function showCard() { const t = await topicOf('card', me.code), b = await seal(await aes(await sha('starship-card-key', me.code)), { p: me.pub }); links.forEach((l) => l.pub(t, b, true)); }
+
+// ---------- ships
+async function setSecret(secret) {
+  if (ship?.topic) links.forEach((l) => l.unsub(ship.topic));
+  const s = un64(btoa(secret.replace(/../g, (h) => String.fromCharCode(parseInt(h, 16))))); const [topic, key] = await Promise.all([topicOf('ship', s), sha('starship-ship-key', s).then(aes)]);
+  Object.assign(ship, { secret, topic, key }); links.forEach((l) => l.sub(topic)); hello(); setTimeout(hello, 700);
+}
+const newSecret = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+function empty() { for (const [i, p] of net.crew) { closePc(p); H.left(i, p, true); } net.crew.clear(); guests.clear(); }
+async function board(secret, { host, code, name, world }) {
+  if (ship) room({ k: 'bye' }); empty(); net.mine = host === me.pub; net.shipName = name; net.host = code; if (ship?.topic) links.forEach((l) => l.unsub(ship.topic));
+  ship = { host, world, at: 0 }; H.boarded({ mine: net.mine, name, world, crew: [] }, true); await setSecret(secret); H.changed(); tellFriends();
+}
+const goHome = (move) => { if (move || !ship) { const w = cleanWorld(H.ownWorld()); w.e = Date.now(); board(newSecret(), { host: me.pub, code: me.code, name: my().n, world: w }); } };
+function endKnock() { clearInterval(knocking?.timer); knocking = null; }
+export async function visit(code) {
+  if (!net.on) { visit.next = code; return; } if (code === me.code) { endKnock(); if (!net.mine) goHome(true); return; }
+  H.looking(); endKnock(); const k = hex(crypto.getRandomValues(new Uint8Array(6))), my_ = (knocking = { k, code, pub: '' }), pub = await lookUp(code); if (knocking !== my_) return;
+  if (!pub) { endKnock(); return H.refused('nobody'); }
+  my_.pub = pub; let n = 0; const go = () => { if (n++ > 6) { endKnock(); return H.refused('offline'); } mail(pub, { t: 'knock', k, id, ...my() }); }; go(); my_.timer = setInterval(go, 1500);
+}
+function answerKnock(pub, o) {
+  const no = (why) => mail(pub, { t: 'no', k: o.k, why }); if (typeof o.id !== 'string' || !ship) return;
+  if (book.blocked[pub]) return no('blocked'); if (!net.mine) return no('away'); if (net.crew.size >= MAX_CREW - 1 && !net.crew.has(o.id)) return no('full');
+  guests.set(pub, o.id); mail(pub, { t: 'welcome', k: o.k, key: ship.secret, n: my().n, world: ship.world });
+}
+
+// ---------- on board: everything here is locked with the ship's secret
+const upMask = () => links.reduce((m, l, i) => m | (l.up ? 1 << i : 0), 0);
+async function room(o, only) { const s = ship; if (!s?.key) return; const b = await seal(s.key, { f: id, m: tick(), ...o }); links.forEach((l, i) => { if (only === undefined || i === only) l.pub(s.topic, b); }); }
+function shout(o) { const m = tick(), s = JSON.stringify({ f: id, m, ...o }); for (const p of net.crew.values()) if (p.direct) try { p.dc.send(s); } catch { /* the message servers carry it too */ } room({ ...o, m }); }
+const hello = () => room({ k: 'hi', b: upMask(), h: document.hidden ? 1 : 0, w: ship?.world, ...my() });
+function hear(o, via) {
+  if (!o || typeof o.f !== 'string' || o.f === id || !/^[0-9a-f]{12}$/.test(o.f) || (via && via.id !== o.f) || (o.to && o.to !== id)) return;
+  let p = net.crew.get(o.f);
+  if (o.k === 'p') { if (p && (via || !p.direct)) { p.seen = Date.now(); if (Array.isArray(o.p) && o.p.length === 6 && o.p.every((v) => typeof v === 'number' && Math.abs(v) < 1e4)) H.moved([o.f, ...o.p]); } return; }
+  if (!once(o.f + o.m)) return;
+  if (o.k === 'bye') { if (p) dropCrew(p); return; }
+  if (!p) { if (o.k !== 'hi' || net.crew.size >= MAX_CREW - 1) return; p = { id: o.f, name: cleanName(o.n), suit: cleanSuit(o.s), tries: 0, next: 0, b: 0, seen: Date.now() }; net.crew.set(p.id, p); H.joined(p); H.changed(); hello(); }
+  p.seen = Date.now();
+  if (o.k === 'hi') {
+    p.b = o.b | 0; p.hid = !!o.h; const n = cleanName(o.n), s = cleanSuit(o.s); if (n !== p.name || s !== p.suit) { p.name = n; p.suit = s; H.joined(p, true); H.changed(); }
+    const w = cleanWorld(o.w), W = ship.world; if (w.e === W.e && ((w.powered && !W.powered) || w.cells.some((c, i) => c && !W.cells[i]))) { W.powered ||= w.powered; W.cells = W.cells.map((c, i) => c || w.cells[i]); H.event({ t: 'world', world: W }); }
+  } else if (o.k === 'cell' && [0, 1, 2].includes(o.i)) { if (!ship.world.cells[o.i]) { ship.world.cells[o.i] = 1; H.event({ t: 'cell', i: o.i }, p.name); } }
+  else if (o.k === 'power') { if (!ship.world.powered) { ship.world.powered = true; ship.world.cells = [1, 1, 1]; H.event({ t: 'power' }, p.name); } }
+  else if (o.k === 'lock' && (o.to2 === 'in' || o.to2 === 'out')) H.event({ t: 'lock', to: o.to2 }, p.name);
+  else if (o.k === 'emote' && Number.isInteger(o.e) && o.e >= 0 && o.e < 6) H.event({ t: 'emote', id: p.id, k: o.e }, p.name);
+  else if (o.k === 'befriend' && pubOk(o.u)) codeOf(o.u).then((code) => { if (book.blocked[o.u] || o.u === me.pub) return; if (book.friends[o.u] || book.sent[o.u]) befriend(o.u, code, p.name, true); else if (!book.asks[o.u] && Object.keys(book.asks).length < MAX_ASKS) { book.asks[o.u] = { code, name: p.name }; saveBook(); H.asked({ code, name: p.name }); } }).catch(() => {});
+  else if (o.k === 'offer') answer(p, o); else if (o.k === 'answer' && p.pc && o.n === p.n) p.pc.setRemoteDescription({ type: 'answer', sdp: String(o.s) }).catch(() => {});
+}
+function dropCrew(p) { closePc(p); net.crew.delete(p.id); H.left(p.id, p); H.changed(); }
+
+// ---------- straight connections, for smooth movement
+function closePc(p) { const c = p.pc; p.pc = p.dc = null; p.direct = false; if (c) { c.onconnectionstatechange = null; try { c.close(); } catch { /* closed */ } } }
+function newPc(p) {
+  closePc(p); const c = (p.pc = new RTCPeerConnection({ iceServers: ICE })), dc = (p.dc = c.createDataChannel('g', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 }));
+  const bad = () => { if (p.dc === dc) { closePc(p); p.next = Date.now() + 1500; } }; dc.onopen = () => { if (p.dc === dc) { p.direct = true; p.tries = 0; } }; dc.onclose = bad;
+  dc.onmessage = (e) => { if (p.dc !== dc || typeof e.data !== 'string' || e.data.length > 4000) return; try { hear(JSON.parse(e.data), p); } catch { /* not ours */ } }; c.onconnectionstatechange = () => { if (c.connectionState === 'failed') bad(); }; return c;
+}
+const gathered = (c) => new Promise((r) => { if (c.iceGatheringState === 'complete') return r(); c.addEventListener('icegatheringstatechange', () => c.iceGatheringState === 'complete' && r()); setTimeout(r, 1800); });
+async function offer(p) { p.next = Date.now() + 9000 + ++p.tries * 6000; try { const c = newPc(p), n = (p.n = (Math.random() * 1e9) | 0); await c.setLocalDescription(await c.createOffer()); await gathered(c); if (p.pc === c) room({ k: 'offer', to: p.id, n, s: c.localDescription.sdp }); } catch { closePc(p); } }
+async function answer(p, o) { if (!window.RTCPeerConnection) return; try { const c = newPc(p); await c.setRemoteDescription({ type: 'offer', sdp: String(o.s) }); await c.setLocalDescription(await c.createAnswer()); await gathered(c); if (p.pc === c) room({ k: 'answer', to: p.id, n: o.n, s: c.localDescription.sdp }); } catch { closePc(p); } }
+
+// ---------- what the game calls
+let far = 0;
+export function sendCrew(o) {
+  if (!ship) return;
+  if (Array.isArray(o)) {
+    let need = -1, any = false; const s = JSON.stringify({ f: id, k: 'p', p: o });
+    for (const p of net.crew.values()) if (p.direct) { try { if (p.dc.bufferedAmount < 20000) p.dc.send(s); } catch { /* next one */ } } else { any = true; need &= p.b; }
+    const t = Date.now(); if (any && t - far > 190) { far = t; const both = upMask() & need; room({ k: 'p', p: o }, both ? 31 - Math.clz32(both & -both) : undefined); } return;
+  }
+  const w = ship.world;
+  if (o.t === 'cell') { w.cells[o.i] = 1; shout({ k: 'cell', i: o.i }); } else if (o.t === 'power') { w.powered = true; w.cells = [1, 1, 1]; shout({ k: 'power' }); }
+  else if (o.t === 'lock') shout({ k: 'lock', to2: o.to }); else if (o.t === 'emote') shout({ k: 'emote', e: o.k });
+  else if (o.t === 'befriend') { room({ k: 'befriend', to: o.id, u: me.pub }); toSent(o.id); }
+  else if (o.t === 'reset' && net.mine) { ship.world = { e: Date.now(), cells: [0, 0, 0], powered: false }; for (const p of guests.keys()) mail(p, { t: 'world', world: ship.world }); }
+  else if (o.t === 'kick' && net.mine) { const p = net.crew.get(o.id); if (p) kick(p); }
+}
+// We asked someone on board without knowing their key yet, so remember to accept whoever answers.
+let hoping = 0; const toSent = () => { hoping = Date.now(); H.added('sent'); };
+async function kick(p) {
+  const pub = [...guests].find(([, i]) => i === p.id)?.[0]; if (pub) { guests.delete(pub); book.blocked[pub] = 1; if (book.friends[pub]) { delete book.friends[pub]; delete live[pub]; mail(pub, { t: 'rel', st: 'bye' }, true); } saveBook(); mail(pub, { t: 'kicked' }); }
+  const key = newSecret(); await Promise.all([...guests.keys()].map((g) => mail(g, { t: 'rekey', key }))); await setSecret(key); dropCrew(p);
+}
+export async function sendMe(o) {
+  if (!me) return;
+  if (o.t === 'profile') { hello(); tellFriends(); if (net.mine) net.shipName = my().n; return; }
+  if (o.t === 'add') { if (o.code === me.code) return H.added('self'); if (pubFor(o.code, 'friends')) return H.added('already'); const pub = await lookUp(o.code); if (!pub) return H.added('nobody'); if (book.asks[pub]) return befriend(pub, o.code, book.asks[pub].name, true); delete book.blocked[pub]; book.sent[pub] = 1; saveBook(); mail(pub, { t: 'rel', st: 'ask', n: my().n }, true); return H.added('sent'); }
+  const ask = pubFor(o.code, 'asks'), fr = pubFor(o.code, 'friends');
+  if (o.t === 'accept' && ask) befriend(ask, o.code, book.asks[ask].name, true); else if (o.t === 'decline' && ask) { delete book.asks[ask]; saveBook(); }
+  else if (o.t === 'remove' && fr) { delete book.friends[fr]; delete live[fr]; saveBook(); mail(fr, { t: 'rel', st: 'bye' }, true); } else if (o.t === 'invite' && fr) mail(fr, { t: 'invite', n: my().n });
+}
+
+export async function connect(hooks) {
+  H = hooks; if (started) return; started = true;
+  try {
+    let j = load('starship-crew-key'); if (!j?.d) { const k = await crypto.subtle.generateKey(EC, true, ['deriveBits']), e = await crypto.subtle.exportKey('jwk', k.privateKey); j = { kty: e.kty, crv: e.crv, x: e.x, y: e.y, d: e.d }; save('starship-crew-key', j); }
+    const u = (s) => un64(s.replace(/-/g, '+').replace(/_/g, '/') + '='), pub = b64(cat([4], u(j.x), u(j.y)));
+    me = { pub, priv: await crypto.subtle.importKey('jwk', { ...j, ext: true }, EC, false, ['deriveBits']), code: await codeOf(pub) };
+  } catch { return; }
+  book = { ...book, ...(load('starship-crew-friends') || {}) }; net.code = me.code; const box = (await topicOf('box', un64(me.pub))) + '/';
+  const got = (t, b) => { if (t.startsWith(box)) openMail(t, b); else if (cards.has(t)) cards.get(t)(b); else if (ship && t === ship.topic && b.length > 30 && b.length < 9000) { const s = ship; unseal(s.key, b).then((o) => { if (ship === s) hear(o); }); } };
+  let greet; const changed = () => {
+    net.on = links.some((l) => l.up); H.changed(); if (!net.on) return;
+    if (!ship) goHome(false); clearTimeout(greet); greet = setTimeout(() => { showCard(); tellFriends(); hello(); for (const p in book.sent) mail(p, { t: 'rel', st: 'ask', n: my().n }, true); if (visit.next) { const c = visit.next; visit.next = ''; visit(c); } }, 250);
+  };
+  links = BROKERS.map((url) => link(url, got, changed)); links.forEach((l) => l.sub(box + '+')); list();
+  let n = 0; setInterval(() => {
+    n++; if (!net.on) return; const t = Date.now();
+    for (const p of [...net.crew.values()]) { if (t - p.seen > (p.hid ? 100000 : 17000)) dropCrew(p); else if (!p.direct && window.RTCPeerConnection && id < p.id && t > p.next && p.tries < 6) offer(p); }
+    if (net.crew.size && n % 4 === 0) hello(); if (n % 25 === 0) tellFriends();
+    for (const p in live) if (t - live[p].seen > 80000) { delete live[p]; list(); }
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (net.on) { hello(); if (!document.hidden) tellFriends(); } });
+  addEventListener('pagehide', () => { if (!net.on) return; room({ k: 'bye' }); for (const p in book.friends) mail(p, { t: 'gone' }); });
+}

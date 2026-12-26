@@ -2,4 +2,3 @@ node_modules/
 dist/
 app/game.js
 site/
-.wrangler/

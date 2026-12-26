@@ -31,9 +31,9 @@ export function emote(id, k) { const o = others.get(id); if (!o) return; drop(o.
 
 // Shown slightly in the past, so movement stays smooth when messages arrive unevenly.
 export function tickOthers(dt) {
-  const t = performance.now() - 140;
-  for (const o of others.values()) {
-    const b = o.buf; if (!b.length) continue; while (b.length > 2 && b[1][0] <= t) b.shift();
+  const now = performance.now();
+  for (const [id, o] of others) {
+    const t = now - (net.crew.get(id)?.direct ? 150 : 330), b = o.buf; if (!b.length) continue; while (b.length > 2 && b[1][0] <= t) b.shift();
     const p = b[0], q = b[1] || p, k = q === p ? 1 : Math.min(1, Math.max(0, (t - p[0]) / (q[0] - p[0] || 1))), px = o.pos.x, pz = o.pos.z;
     const first = !o.av.group.visible, L = (i) => p[i] + (q[i] - p[i]) * k; o.av.group.visible = true; o.pos.set(L(1), L(2), L(3));
     const d = Math.atan2(Math.sin(q[4] - p[4]), Math.cos(q[4] - p[4])); o.av.group.rotation.y = p[4] + d * k; o.look = L(5); o.flags = q[6];
@@ -50,7 +50,7 @@ export function crewPanel(body, g) {
   const top = el('div', '', 'live'), form = el('form', '', 'codeform'), input = el('input'), low = el('div', '', 'live');
   input.id = 'joincode'; input.placeholder = "Friend's crew code"; input.setAttribute('aria-label', "Friend's crew code"); input.autocomplete = 'off'; input.spellcheck = false; input.maxLength = 12;
   const code = () => { const c = tidyCode(input.value); if (c.length !== 8) { g.toast('A crew code has 8 letters and numbers.'); return ''; } if (c === net.code) { g.toast('That is your own code. Give it to a friend.'); return ''; } return c; };
-  form.onsubmit = (e) => { e.preventDefault(); const c = code(); if (c) { visit(c); g.close(); } };
+  form.onsubmit = (e) => { e.preventDefault(); const c = code(); if (c) { g.close(); visit(c); } };
   const join = el('button', 'Visit', 'main'), add = btn('Add friend', () => { const c = code(); if (c) sendMe({ t: 'add', code: c }); }); join.type = 'submit'; add.type = 'button';
   form.append(input, join, add); body.append(top, form, low); live = { top, low, g }; refreshPanel();
 }
@@ -58,10 +58,10 @@ export function closeCrew() { live = null; }
 const row = (name, note, ...b) => { const r = el('div', '', 'person'), w = el('div'); w.append(el('b', name), el('span', note)); r.append(w, ...b); return r; };
 export function refreshPanel() {
   if (!live) return; const { top, low, g } = live; top.replaceChildren(); low.replaceChildren();
-  if (!net.on) { top.append(el('p', 'Connecting to the live server. Keep playing, this fixes itself when you are online.', 'note')); return; }
+  if (!net.on) { top.append(el('p', 'Connecting. If this takes long, check your internet. You can keep playing meanwhile.', 'note')); return; }
   const mine = el('div', '', 'mycode'); mine.append(el('span', 'Your crew code'), el('strong', showCode(net.code)), btn('Copy invite link', async (e) => { const b = e.currentTarget, url = location.origin + location.pathname + '#' + net.code; try { await navigator.clipboard.writeText(url); b.textContent = 'Copied'; } catch { g.toast(url); } }));
-  top.append(mine, el('p', 'Anyone with your code can visit while you are online. Friends can drop in any time.', 'note'));
-  if (!net.mine) low.append(btn('Go back to my ship', () => { visit(net.code); g.close(); }, 'wide'));
+  top.append(mine, el('p', 'Anyone with your code can visit while you are online. Friends can see when you are online and drop in.', 'note'));
+  if (!net.mine) low.append(btn('Go back to my ship', () => { g.close(); visit(net.code); }, 'wide'));
   if (net.crew.size) {
     low.append(el('h3', net.mine ? 'On your ship now' : `On ${net.shipName}'s ship`));
     for (const p of net.crew.values()) low.append(row(p.name, '', btn('Add friend', () => sendCrew({ t: 'befriend', id: p.id })), ...(net.mine ? [sure('Remove', () => sendCrew({ t: 'kick', id: p.id }))] : [])));
@@ -70,7 +70,7 @@ export function refreshPanel() {
   low.append(el('h3', 'Friends'));
   if (!net.friends.length) low.append(el('p', 'No friends yet. Send someone your invite link, or type their code above.', 'note'));
   for (const f of [...net.friends].sort((a, b) => b.online - a.online || a.name.localeCompare(b.name))) {
-    const here = net.ship === f.code, r = row(f.name, f.online ? (f.at && net.mine && [...net.crew.values()].some((p) => p.name === f.name) ? 'On your ship' : f.at ? `Online, on ${f.at}'s ship` : 'Online') : 'Offline', ...(here ? [] : [btn('Visit', () => { visit(f.code); g.close(); }, f.online ? 'main' : '')]), ...(f.online && net.mine ? [btn('Invite', (e) => { sendMe({ t: 'invite', code: f.code }); e.currentTarget.textContent = 'Invited'; })] : []), sure('Unfriend', () => sendMe({ t: 'remove', code: f.code })));
+    const here = !net.mine && net.host === f.code, r = row(f.name, f.online ? (f.here ? 'On your ship' : f.at ? `Online, on ${f.at}'s ship` : 'Online') : 'Offline', ...(here || f.here || !f.online ? [] : [btn('Visit', () => { g.close(); visit(f.code); }, 'main')]), ...(f.online && net.mine && !f.here ? [btn('Invite', (e) => { sendMe({ t: 'invite', code: f.code }); e.currentTarget.textContent = 'Invited'; })] : []), sure('Unfriend', () => sendMe({ t: 'remove', code: f.code })));
     r.classList.toggle('online', f.online); low.append(r);
   }
 }

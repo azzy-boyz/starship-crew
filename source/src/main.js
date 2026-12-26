@@ -9,7 +9,7 @@ import { makeSky, makeStars, makeSpace, makeHull, SUN } from './space.js';
 import { makeAvatar, SUITS } from './avatar.js';
 import { screenMat, tickScreens, signTexture } from './screens.js';
 import { setupInstall } from './install.js';
-import { SERVER } from './config.js';
+import { ONLINE } from './config.js';
 import { net, connect, visit, sendCrew, sendMe, tidyCode } from './net.js';
 import { others, addOther, removeOther, moveOther, tickOthers, emote, crewPanel, closeCrew, refreshPanel, EMOTES } from './crew.js';
 import * as audio from './audio.js';
@@ -20,7 +20,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 const TEST = location.hash === '#test';
 
 // ---------- saved settings and progress
-const save = { suit: 0, sens: 1, vol: 0.7, gfx: isTouch ? 'low' : 'high', powered: false, mapped: false, cells: [0, 0, 0], name: '', reset: false };
+const save = { suit: 0, sens: 1, vol: 0.7, gfx: isTouch ? 'low' : 'high', powered: false, mapped: false, cells: [0, 0, 0], name: '' };
 try { Object.assign(save, JSON.parse(localStorage.getItem('starship-crew') || '{}')); } catch { /* storage can be blocked */ }
 // The ship you are aboard right now. It is your own unless you are visiting a friend.
 const W = { powered: !!save.powered, cells: [...(save.cells || [0, 0, 0])] };
@@ -224,7 +224,7 @@ addEventListener('keydown', (e) => {
   if (S.mode !== 'play') return;
   if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
   if (e.repeat) return; keys[e.code] = true;
-  if (e.code === 'KeyE') use(); if (e.code === 'KeyC' && SERVER) openCrew(); if (/^Digit[1-6]$/.test(e.code)) shout(+e.code[5] - 1); if (e.code === 'KeyV') view(); if (e.code === 'Escape') pause();
+  if (e.code === 'KeyE') use(); if (e.code === 'KeyC' && ONLINE) openCrew(); if (/^Digit[1-6]$/.test(e.code)) shout(+e.code[5] - 1); if (e.code === 'KeyV') view(); if (e.code === 'Escape') pause();
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 const look = (dx, dy, k) => { P.yaw -= dx * k * save.sens; P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - dy * k * save.sens)); };
@@ -251,10 +251,10 @@ const lift = (e) => { const f = fingers[e.pointerId]; if (!f) return; delete fin
 V.addEventListener('pointerup', lift); V.addEventListener('pointercancel', lift);
 let jumpTap = false;
 $('bjump').onpointerdown = (e) => { e.preventDefault(); jumpTap = true; }; $('buse').onclick = use; $('bview').onclick = view; $('bcrew').onclick = () => openCrew(); $('bpause').onclick = pause;
-$('start').onclick = () => { if (SERVER) { save.name = $('name').value.trim().slice(0, 14); store(); connect(online); } play(); if (!W.powered && !$('start').dataset.join) toast('You wake up. It is dark, and the ship is silent.'); }; $('resume').onclick = play; $('close').onclick = closePanel;
+$('start').onclick = () => { if (ONLINE) { save.name = $('name').value.trim().slice(0, 14); store(); connect(online); } play(); if (!W.powered && !$('start').dataset.join) toast('You wake up. It is dark, and the ship is silent.'); }; $('resume').onclick = play; $('close').onclick = closePanel;
 $('restart').onclick = () => {
   if (!net.mine) { toast('You can only restart your own ship.'); return play(); }
-  W.powered = save.mapped = false; W.cells = [0, 0, 0]; save.reset = true; keep(); if (net.on) { sendCrew({ t: 'reset' }); save.reset = false; store(); } P.pos.set(-7.2, 0, -11.9); P.yaw = -1.9; S.seat = null; showWorld(); play();
+  W.powered = save.mapped = false; W.cells = [0, 0, 0]; keep(); sendCrew({ t: 'reset' }); P.pos.set(-7.2, 0, -11.9); P.yaw = -1.9; S.seat = null; showWorld(); play();
 };
 $('sens').value = save.sens; $('sens').oninput = (e) => { save.sens = +e.target.value; store(); };
 $('vol').value = save.vol; $('vol').oninput = (e) => { save.vol = +e.target.value; audio.volume(save.vol); store(); };
@@ -276,18 +276,19 @@ function share(dt) {
 }
 const news = () => { if (S.mode !== 'panel') $('news').hidden = false; }, alerted = {};
 const crewKey = isTouch ? 'Tap Crew' : 'Press C';
-const WHY = { offline: 'They are not online right now. Friends can visit any time, so add them as a friend.', nobody: 'No crew has that code. Check it and try again.', full: 'That ship is full.', blocked: 'You cannot visit that ship.', kicked: 'You were sent back to your own ship.', identity: 'The live server could not sign you in.' };
+const WHY = { offline: 'They do not have the game open right now.', away: 'They are visiting another ship right now.', nobody: 'No crew has that code. Check it and try again.', full: 'That ship is full.', blocked: 'You cannot visit that ship.', kicked: 'You were sent back to your own ship.',  };
 const ADDED = { sent: 'Friend request sent.', already: 'You are already friends.', friends: 'You are now friends!', nobody: 'No crew has that code. Check it and try again.', full: 'That friends list is full.', self: 'That is your own code.' };
+let away = false, arrived = -1e4;
 const online = {
-  hello: (role) => ({ name: save.name, suit: save.suit, ...(role === 'crew' ? { world: { powered: !!save.powered && !save.reset } } : {}) }),
+  profile: () => ({ name: save.name, suit: save.suit }), ownWorld: () => ({ cells: save.cells, powered: save.powered }), looking: () => toast('Knocking on their airlock...'),
   changed: () => { refreshPanel(); $('aboard').textContent = net.mine ? (net.crew.size ? `${net.crew.size + 1} aboard your ship` : '') : `Visiting ${net.shipName}'s ship`; },
   boarded: (m, moved) => {
-    if (m.mine && save.reset) { save.reset = false; store(); sendCrew({ t: 'reset' }); m.world = { cells: [0, 0, 0], powered: false }; }
-    if (m.mine) { W.powered = m.world.powered; W.cells = m.world.cells.map((c, i) => c || (moved ? 0 : save.cells[i] || 0)); W.cells.forEach((c, i) => { if (c && !m.world.cells[i]) sendCrew({ t: 'cell', i }); }); keep(); } else { W.powered = m.world.powered; W.cells = [...m.world.cells]; }
+    if (m.mine && !away) return; away = !m.mine; arrived = away ? performance.now() : -1e4;
+    W.powered = m.world.powered; W.cells = [...m.world.cells];
     for (const id in rooms) rooms[id].powerTarget = 0; showWorld(true); m.crew.forEach((p) => addOther(p, inside)); lastPos = '';
     if (moved) { S.seat = null; S.lock = 'in'; P.vel.set(0, 0, 0); P.pos.set(-0.6 + Math.random() * 1.2, 0, -5 + Math.random() * 1.5); P.yaw = P.face = 0; P.pitch = 0; const f = $('fade'); f.style.transition = 'none'; f.classList.add('on'); void f.offsetWidth; f.style.transition = ''; setTimeout(() => f.classList.remove('on'), 150); sfx.air(); toast(m.mine ? 'Welcome home.' : `Welcome aboard ${m.name}'s ship!`); }
   },
-  joined: (p, again) => { addOther(p, inside); lastPos = ''; if (!again) { sfx.pick(); toast(`${p.name} came aboard!`); } },
+  joined: (p, again) => { addOther(p, inside); lastPos = ''; if (!again && performance.now() - arrived > 4000) { sfx.pick(); toast(`${p.name} came aboard!`); } },
   left: (id, p, quiet) => { removeOther(id); if (!quiet && p) toast(`${p.name} left the ship.`); },
   moved: moveOther,
   event: (m, name) => {
@@ -300,10 +301,10 @@ const online = {
   asked: (a) => { sfx.beep(); news(); toast(`${a.name} wants to be friends. ${crewKey} to answer.`); },
   invited: (a) => { sfx.beep(); news(); toast(`${a.name} invites you to their ship! ${crewKey} to visit.`); },
   added: (why) => toast(ADDED[why] || 'That did not work. Try again.'),
-  refused: (why) => toast(WHY[why] || 'Could not reach that ship.'), replaced: () => toast('You opened the game somewhere else, so this one is playing alone.'),
+  refused: (why) => toast(WHY[why] || 'Could not reach that ship.'),
 };
 function setupOnline() {
-  if (!SERVER) return; $('namebox').hidden = $('bcrew').hidden = $('crewkey').hidden = false; $('name').value = save.name || '';
+  if (!ONLINE) return; $('namebox').hidden = $('bcrew').hidden = $('crewkey').hidden = false; $('name').value = save.name || '';
   const c = tidyCode(location.hash.slice(1)); if (c.length === 8) { visit(c); $('start').dataset.join = 1; history.replaceState(null, '', location.pathname); }
 }
 

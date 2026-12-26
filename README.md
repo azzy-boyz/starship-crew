@@ -4,4 +4,6 @@ A 3D spaceship game that runs on computers and phones, and works with no interne
 
 Open the game's web page and press **Get the app**. On an iPhone, open it in Safari, tap Share, then **Add to Home Screen**. Installed copies update themselves.
 
+Play with friends: press **C** (or tap **Crew**) to get your crew code and invite link.
+
 The code is in `source/`. To rebuild the game, run `npm install` and `npm run site` there, then copy `source/site/` to the top folder.
