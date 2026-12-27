@@ -8,6 +8,7 @@ A 3D spaceship game that runs on computers and phones, and works with no interne
 - **The Last Shift** (Cinder Reach): forge wheels, ride the Lava Express, freeze a runaway drill and run for it.
 - **Who Stole the Light?** (Frostfall): find clues, question the suspects, catch the thief and sneak past the Watcher.
 - **Your Echo** (the Unknown Signal): work together with yourself, then outrun yourself.
+- **The Good Night Bell** (the Midnight Lantern): explore a haunted ghost ship, solve its puzzles, and do not turn your back on the Shades. A sign outside switches the jump scares off. Open from the start.
 
 A gold marker shows the way, and **J** opens the list of quests.
 

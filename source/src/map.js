@@ -6,7 +6,7 @@ import { net } from './net.js';
 import { others, nearby } from './crew.js';
 import { secret } from './seek.js';
 
-const LOOK = { home: ['#4f9a4a', '#7cc85a', '#c4e88a', '#3f9fe0'], verdant: ['#1d4a55', '#2f9f86', '#8fe0b0', '#2a7fc0'], cinder: ['#4a2430', '#8a4a44', '#e09a70', '#ff8a2a'], frost: ['#6a86c4', '#c4d4f4', '#ffffff', '#7ac4ea'], echo: ['#332a66', '#6a5ab4', '#b8a8ff', '#241c4d'] };
+const LOOK = { home: ['#4f9a4a', '#7cc85a', '#c4e88a', '#3f9fe0'], verdant: ['#1d4a55', '#2f9f86', '#8fe0b0', '#2a7fc0'], cinder: ['#4a2430', '#8a4a44', '#e09a70', '#ff8a2a'], frost: ['#6a86c4', '#c4d4f4', '#ffffff', '#7ac4ea'], echo: ['#332a66', '#6a5ab4', '#b8a8ff', '#241c4d'], ghost: ['#1c2834', '#3a4c5a', '#6a8090', '#1a3a4a'] };
 const MID = 100, HALF = 172, SHIP = { x: -3, z: 8, half: 42 };
 let G, small, smallT = 0, goalPin = null; const pics = {}, pins = new Map(), v = new THREE.Vector3();
 const colorOf = (id) => SUITS[net.crew.get(id)?.suit || 0].c;
@@ -47,7 +47,7 @@ function draw(c, near) {
   arrow(x, X(P.pos.x), Y(P.pos.z), P.yaw, '#8fe4ff', u * (big ? 2.2 : 5.5)); if (big) text(x, 'You', X(P.pos.x), Y(P.pos.z) + u * 4.4, u * 3.2);
 }
 
-const WORLD = { home: 'On Wobbleton', verdant: 'On Verdant Hollow', cinder: 'On Cinder Reach', frost: 'On Frostfall', echo: 'At the Unknown Signal' };
+const WORLD = { home: 'On Wobbleton', verdant: 'On Verdant Hollow', cinder: 'On Cinder Reach', frost: 'On Frostfall', echo: 'At the Unknown Signal', ghost: 'At the Midnight Lantern' };
 // Where a player is, in words.
 export function whereIs(id) {
   const o = others.get(id), { P, S } = G; if (!o?.init) return 'On this ship'; if (secret(id)) return 'Hiding!'; const out = !!(o.flags & 4), far = Math.round(Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z));

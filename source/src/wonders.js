@@ -7,7 +7,7 @@ import * as mischief from './mischief.js';
 import * as audio from './audio.js';
 const { sfx } = audio, TAU = Math.PI * 2, torus = (r, t, a = 7, b = 22) => new THREE.TorusGeometry(r, t, a, b);
 const LOOSE = {
-  verdant: ['mush', 'melon', 'gnome', 'crate', 'fizz', 'mush', 'pot'], cinder: ['rock', 'barrel', 'fizz', 'crate', 'cone', 'rock', 'fizz'], frost: ['snow', 'crate', 'gnome', 'snow', 'fizz', 'barrel', 'duck'], echo: ['star', 'crate', 'jelly', 'star', 'fizz', 'gnome', 'duck'], home: ['melon', 'gnome', 'crate', 'jelly', 'fizz', 'duck', 'beach'],
+  verdant: ['mush', 'melon', 'gnome', 'crate', 'fizz', 'mush', 'pot'], cinder: ['rock', 'barrel', 'fizz', 'crate', 'cone', 'rock', 'fizz'], frost: ['snow', 'crate', 'gnome', 'snow', 'fizz', 'barrel', 'duck'], echo: ['star', 'crate', 'jelly', 'star', 'fizz', 'gnome', 'duck'], ghost: ['mush', 'crate', 'gnome', 'melon', 'fizz', 'barrel', 'duck'], home: ['melon', 'gnome', 'crate', 'jelly', 'fizz', 'duck', 'beach'],
 };
 export function makeWonders(loc, V, G, T, K, { X, prop, solid, gem, toy, anim, trail, liquid }) {
   const { P, S, save } = G, { height, group } = V, stuff = V.stuff, kinds = LOOSE[loc], small = loc === 'echo';
@@ -44,6 +44,6 @@ export function makeWonders(loc, V, G, T, K, { X, prop, solid, gem, toy, anim, t
     // a tower of enormous teacups
     (x, z, y, a) => { const cup = (h, r, c, dx) => [paint(cyl(r, r * 0.62, r * 1.15, 14), c, 1.05, [dx, h + r * 0.6, 0]), paint(torus(r * 0.42, r * 0.1), c, 1.05, [dx + r * 1.12, h + r * 0.62, 0]), paint(cyl(r * 1.35, r * 1.1, 0.16, 16), '#ffffff', 1.05, [dx, h + 0.05, 0])]; const o = prop([...cup(0, 2.5, K.trim, 0), ...cup(2.95, 1.8, '#f3f1ee', 0.25), ...cup(5.1, 1.3, K.top, -0.15)], [], x, y, z); o.rotation.y = a; const c = solid(x, y - 1, z, 4, 7, 4); let w = 0; c.bonk = () => { w = 1; sfx.wake(); }; anim.push((dt, now) => { w = Math.max(0, w - dt * 0.4); o.rotation.z = Math.sin(now * 9) * w * 0.12; }); stuff.put('jelly', x + 4.5, z + 1); stuff.put('jelly', x - 4, z - 2.6); },
   ];
-  for (let k = 0; k < (small ? 2 : loc === 'home' ? 1 : 4); k++) { const p = X.find(6.5, { tag: 'mark', apart: 50, flat: 1.5 }) || X.find(5, { tag: 'mark', apart: 30, flat: 1.8 }); if (p) MARKS[(k + { verdant: 0, cinder: 1, frost: 2, echo: 3, home: 3 }[loc]) % 4](p[0], p[1], p[2], hash(p[0], k) * TAU); }
+  for (let k = 0; k < (small ? 2 : loc === 'home' ? 1 : 4); k++) { const p = X.find(6.5, { tag: 'mark', apart: 50, flat: 1.5 }) || X.find(5, { tag: 'mark', apart: 30, flat: 1.8 }); if (p) MARKS[(k + { verdant: 0, cinder: 1, frost: 2, echo: 3, home: 3, ghost: 2 }[loc]) % 4](p[0], p[1], p[2], hash(p[0], k) * TAU); }
   void mergeGeometries;
 }

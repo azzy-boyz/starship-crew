@@ -69,7 +69,7 @@ export function refreshRealms() {
   if (!realms) return; const { l, g } = realms; l.replaceChildren(); if (!net.on) return l.append(el('p', 'Connecting. If this takes long, check your internet.', 'note'));
   REALMS.forEach((n, i) => { const c = realmCount(i), here = net.realm === i, r = row(n, here ? 'You are here' : c ? `${c} playing` : 'Empty', ...(here ? [] : [btn(c >= REALM_MAX ? 'Full' : 'Join', () => { g.close(); joinRealm(i); }, c && c < REALM_MAX ? 'main' : '')])); r.classList.toggle('online', c > 0); l.append(r); });
 }
-const PLACE = { space: 'in open space', home: 'at Wobbleton', verdant: 'at Verdant Hollow', cinder: 'at Cinder Reach', frost: 'at Frostfall', echo: 'at the Unknown Signal' };
+const PLACE = { space: 'in open space', home: 'at Wobbleton', verdant: 'at Verdant Hollow', cinder: 'at Cinder Reach', frost: 'at Frostfall', echo: 'at the Unknown Signal', ghost: 'at the Midnight Lantern' };
 export const status = (f) => (!f.online ? 'Offline' : `Online${f.realm >= 0 ? `, in the ${REALMS[f.realm]} realm` : f.here ? ', on your ship' : f.at ? `, on ${f.at}'s ship` : ''}${f.loc ? `, ${PLACE[f.loc]}` : ''}`);
 // The friend button for someone on board, whatever stage the two of you are at.
 const friendly = (p) => (isFriend(p) || (!p.e && net.realm >= 0) ? [] : p.wants ? [btn('Accept', () => answerAsk(p.id, true), 'main'), btn('No', () => answerAsk(p.id, false))] : canAsk(p) || !p.asked ? [btn('Add friend', () => sendCrew({ t: 'befriend', id: p.id }))] : [Object.assign(btn('Asked', () => {}), { disabled: true })]);

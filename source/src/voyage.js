@@ -5,6 +5,7 @@ import { makeVerdant, LIFT, GROUND } from './verdant.js';
 import { makeCinder } from './cinder.js';
 import { makeFrost } from './frost.js';
 import { makeEcho } from './echo.js';
+import { makeGhost } from './ghost.js';
 import { makeHome } from './home.js';
 import * as quests from './quests.js';
 import { makeExtras } from './extras.js';
@@ -17,7 +18,7 @@ import { others, online } from './crew.js';
 import * as audio from './audio.js';
 const { sfx } = audio;
 
-const END = new THREE.Color('#bfe8ff'); const MAKE = { verdant: makeVerdant, cinder: makeCinder, frost: makeFrost, echo: makeEcho, home: makeHome }, built = {}, Q = {}, safe = new THREE.Vector3();
+const END = new THREE.Color('#bfe8ff'); const MAKE = { verdant: makeVerdant, cinder: makeCinder, frost: makeFrost, echo: makeEcho, home: makeHome, ghost: makeGhost }, built = {}, Q = {}, safe = new THREE.Vector3();
 const mark = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 130, 14, 1, true).translate(0, 65, 0), new THREE.MeshBasicMaterial({ color: '#ffd04a', transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); mark.visible = false;
 let G, V = null, warp = null, zoneName = '', safeT = 0;
 export const has = (k) => !!G.W.flags[k];
@@ -63,7 +64,7 @@ export function fastTo(id) {
   if (S.out) goIn(true); S.seat = null; if (out) { if (G.W.loc !== o.loc) arrive(o.loc); goOut(true); let x = at.x + Math.sin(a) * 1.8, z = at.z + Math.cos(a) * 1.8; if (!V.inBounds(x, z)) { x = at.x; z = at.z; } P.pos.set(x, Math.max(V.height(x, z), at.y), z); safe.copy(P.pos); } else { P.pos.copy(at); P.pos.y = 0; }
   P.vel.set(0, 0, 0); P.yaw = P.face = a; P.pitch = 0; blink(); sfx.arrive(); G.toast(`Here you are, right next to ${o.name}!`); G.objective();
 }
-export const LABEL = { space: 'open space', home: 'Wobbleton', verdant: 'Verdant Hollow', cinder: 'Cinder Reach', frost: 'Frostfall', echo: 'the Unknown Signal' };
+export const LABEL = { space: 'open space', home: 'Wobbleton', verdant: 'Verdant Hollow', cinder: 'Cinder Reach', frost: 'Frostfall', echo: 'the Unknown Signal', ghost: 'the Midnight Lantern' };
 export const pieces = () => ['v.box', 'c.map', 'f.map'].filter(has).length;
 // Why a world cannot be reached yet, or nothing if it can. Worlds unlock one by one in Story Mode, and online they are all open.
 export function shut(to) {
@@ -87,7 +88,7 @@ export function part() { const q = V && G.W.loc !== 'space' && !G.S.jump && Q[G.
 export const target = () => { const m = V && G.S.out && G.W.loc !== 'space' && Q[G.W.loc]?.mark?.(); return m && G.S.mode !== 'menu' ? m : null; };
 // Strangers in a realm can help with the part you are on, but cannot skip parts for you.
 export const fits = (k) => { const q = Q[HOME[k[0]]]; if (!q?.parts) return true; const n = q.now(), cur = q.parts[n]?.[0], i = q.parts.findIndex(([p]) => k.startsWith(p)); if (/\.(heart|done)$/.test(k)) return k.endsWith('heart') && n >= q.parts.length; return i < 0 || (!!cur && k.startsWith(cur)); };
-const HOME = { v: 'verdant', c: 'cinder', f: 'frost', e: 'echo' };
+const HOME = { v: 'verdant', c: 'cinder', f: 'frost', e: 'echo', g: 'ghost' };
 export const heard = (k, name) => { const w = { 'v.done': 'planted the Star Seed!', 'c.done': 'put the Ember Core in the reactor!', 'f.done': 'put the Frost Pearl in the star map!' }[k]; if (w) { sfx.power(); return G.toast(`${name} ${w}`); } if (/map$/.test(k)) { sfx.odd(); return G.toast(`${name} found a piece of the star map!`); } Q[HOME[k[0]]]?.heard(k, name); };
 export const heardNote = (n) => { if (V && G.S.out && G.W.loc !== 'space') Q[G.W.loc].note?.(n); };
 // Lava throws you back to the last safe place you stood.
@@ -102,7 +103,7 @@ export function tick(dt, T, eye, dir, px) {
     const j = S.jump; j.t += dt; S.shake = Math.max(S.shake, j.t < 3 ? j.t * 0.06 : 0.07); const c = 3 - Math.floor(j.t); if (c !== j.n && c > 0 && j.t > 0.8) { j.n = c; sfx.click(); G.toast(`Jump in ${c}`); }
     if (j.t > 3 && !j.go) { j.go = true; blink(); place(); G.toast('Watch the windows!'); setTimeout(() => { if (j.to !== 'space' && G.S.jump === j) { build(j.to); V.group.visible = false; } }, 900); }
     warp.material.uniforms.t.value = j.t; warp.material.uniforms.k.value = Math.min(1, Math.max(0, (j.t - 3) * 0.8)) * (j.t > 9 ? Math.max(0, 10 - j.t) : 1);
-    if (j.t > 10) { const loc = j.to; blink(); arrive(loc); S.shake = 0.7; sfx.arrive(); G.toast(loc === 'space' ? 'Back in open space.' : loc === 'echo' ? 'The jump ends. Outside, very close, is another ship.' : loc === 'home' ? 'Welcome to Wobbleton! Your ship is right behind you.' : `You have landed on ${LABEL[loc]}. Go out through the Airlock.`); if (loc === 'home') goOut(true); }
+    if (j.t > 10) { const loc = j.to; blink(); arrive(loc); S.shake = 0.7; sfx.arrive(); G.toast(loc === 'space' ? 'Back in open space.' : loc === 'echo' ? 'The jump ends. Outside, very close, is another ship.' : loc === 'ghost' ? 'Fog everywhere. Something big creaks in the dark. Go out through the Airlock.' : loc === 'home' ? 'Welcome to Wobbleton! Your ship is right behind you.' : `You have landed on ${LABEL[loc]}. Go out through the Airlock.`); if (loc === 'home') goOut(true); }
   }
   if (!V?.group.visible) return; V.update(dt, T, has, eye, S.out, px, P); if (!S.out) return; V.followSolids(P);
   const name = V.region(P.pos.x, P.pos.z, P.pos.y); if (name !== zoneName) { zoneName = name; S.room = ''; G.$('room').textContent = name; }
