@@ -1,5 +1,6 @@
 // Travelling between worlds and going outside. What happens in each world is in quests.js.
 import * as THREE from 'three';
+import { busy as onMission } from './mission.js';
 import { makeVerdant, LIFT, GROUND } from './verdant.js';
 import { makeCinder } from './cinder.js';
 import { makeFrost } from './frost.js';
@@ -54,7 +55,7 @@ export function goOut(quiet) { const { S, P } = G; build(G.W.loc); P.fly = null;
 export function goIn(quiet) { const { S, P } = G; S.out = false; P.fly = null; P.flop = null; V?.stuff?.drop(); V?.leave?.(); Q[G.W.loc]?.leave?.(); mark.visible = false; G.setBoard(false); clearLoot(); clearShots(); V?.x?.stop(); P.pos.set(6.3, 0, -2.5); P.vel.set(0, 0, 0); P.yaw = P.face = Math.PI / 2; P.pitch = 0; S.room = ''; if (!quiet) { blink(); sfx.air(); } place(); G.objective(); }
 
 // ---------- jumping
-export function askJump(to) { const { S, W } = G; if (S.jump || W.loc === to) return; const no = shut(to); if (no) return G.toast(no); jump(to); }
+export function askJump(to) { const { S, W } = G; if (S.jump || W.loc === to) return; const no = onMission() || shut(to); if (no) return G.toast(no); jump(to); }
 export function jump(to) { const { S } = G; if (S.out) goIn(); S.lock = 'in'; S.jump = { t: 0, to, go: false, n: 0 }; sfx.jump(); G.toast(`Course set for ${LABEL[to]}. Hold on!`); }
 // Straight to where another player is: their world, or the ship if they are on board.
 export function fastTo(id) {

@@ -1,6 +1,7 @@
 // Hide and seek on the ship. Alone you play against robots. With a crew, or in a realm, one person seeks and everyone
 // else hides. Ducking and keeping still puts a cardboard box over you, and lockers can be hidden in too.
 import * as THREE from 'three';
+import { busy as onMission } from './mission.js';
 import { Lit } from './detail.js';
 import { burst, confetti, polish, shadow } from './fx.js';
 import { others } from './crew.js';
@@ -50,7 +51,9 @@ const left = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.ceil(Math.
 
 // ---------- starting and stopping
 export const playing = () => !!g;
+export const freeSpot = (ids) => { if (!grid) chart(); for (let t = 0; t < 300; t++) { const k = Math.floor(Math.random() * NX * NZ); if (!grid[k] || !grid[k + 1] || !grid[k - 1] || !grid[k + NX] || !grid[k - NX]) continue; const [x, z] = spot(k); if (ids.some((id) => G.rooms[id]?.contains(x, z)) && !G.doors.some((d) => Math.hypot(d.x - x, d.z - z) < 1.8)) return [x, z]; } return null; };
 export function openSeek() {
+  if (onMission()) return G.toast(onMission());
   G.$('toast').hidden = true;
   const { S, el, closePanel } = G; if (S.out) return G.toast('Hide and seek is played on the ship.'); if (g) return G.panel('Hide and seek', (b) => { b.append(el('p', 'You are already playing.')); const q = el('button', 'Stop playing', 'wide'); q.onclick = () => { closePanel(); stop('You left the game.'); if (net.crew.size) sendCrew({ t: 'act', a: [10, 4, g?.round || 0] }); }; b.append(q); });
   G.panel('Hide and seek', (b) => { const go = (t, note, f, c) => { const q = el('button', t, `wide${c || ''}`); q.onclick = () => { closePanel(); f(); }; b.append(q, el('p', note, 'note')); };
@@ -100,7 +103,7 @@ export function tickSeek(dt, T) {
   const round = g && g.hide && g.mode !== 'wait'; still = P.duck && P.speed < 0.2 && !S.seat ? still + dt : 0; const box = !S.out && P.duck && still > (round ? 0.9 : 2.5) && !(g?.seek); if (box !== !!P.boxed) { P.boxed = box; sfx.pfft(); if (box && !G.save.tips.box) { G.save.tips.box = 1; G.toast('You are now a cardboard box. Nobody will ever know.'); } }
   G.$('slats').hidden = !S.seat?.locker;
   let i = 0; for (const [id, o] of others) { const hid = g?.mode === 'crew' && g.players.has(num(id)) && !g.seekers.has(num(id)); o.hidden = hid && g.t > -HIDE; o.tag.visible = !(o.hidden || (o.flags & 2048)); if (!S.out && !(o.flags & 4) && o.flags & 2048 && i < 8) { pool[i].id = id; pool[i++].t.p.set(o.pos.x, 0.6, o.pos.z); } } for (; i < 8; i++) pool[i].id = '';
-  if (!S.out && S.mode === 'play' && !G.save.tips.decks && G.W.powered && (tipT += dt) > 5) { G.save.tips.decks = 1; G.store(); G.toast(`The ship has new rooms to explore, and hide and seek! ${G.isTouch ? 'Tap Map' : 'Press M for the map'} to find them.`); }
+  if (!S.out && S.mode === 'play' && !onMission() && !G.save.tips.decks && G.W.powered && (tipT += dt) > 5) { G.save.tips.decks = 1; G.store(); G.toast(`The ship has new rooms to explore, and hide and seek! ${G.isTouch ? 'Tap Map' : 'Press M for the map'} to find them.`); }
   if (!g) return; if (S.jump || (S.out && g.mode !== 'wait')) { if (g.mode === 'crew') sendCrew({ t: 'act', a: [10, 4, g.round] }); return stop('Hide and seek is over, because you left the ship.'); }
   g.t += dt; if (g.mode === 'wait') { task(`Hide and seek starts in ${Math.max(1, Math.ceil(12 - g.t))}`); if (g.host && g.t > 12) { const all = [...g.in].filter(here); if (all.length < 2) return stop('Nobody joined this time. You can still play with the robots.'); const s = all[Math.floor(Math.random() * all.length)]; sendCrew({ t: 'act', a: [10, 2, g.round, s] }); begin(g.round, s, all); } else if (g.t > 17) stop('The game did not start.'); return; }
   if (g.mode === 'bots') {

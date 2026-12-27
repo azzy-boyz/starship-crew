@@ -49,6 +49,7 @@ export function furnishDecks({ rooms: R, spots, screens, crate, chair, plant }) 
     r.box(s * 14, 0.002, 12, 23.6, 0.012, 0.5, '#ffb75e', { thin: true }); locker(r, s * 8, 13.4, 0, -1, c); locker(r, s * 9.05, 13.4, 0, -1, '#ffd166'); bench(r, s * 12.6, 10.55, 2.2, 0.6, c); plant(r, s * 25.3, 0, 10.7, 1.2); plant(r, s * 3.4, 0, 13.5, 1);
     for (const [x, k] of [[7.2, '#ffd166'], [22.0, '#5dffb0']]) { r.box(s * (x + (x > 20 ? 2 : 0)), 1.2, 10.24, 1.3, 0.95, 0.06, '#f4efe2', { thin: true }); r.box(s * (x + (x > 20 ? 2 : 0)), 1.28, 10.28, 1.14, 0.79, 0.04, k, { thin: true }); r.shape(ico(0.22, 1), s * (x + (x > 20 ? 2 : 0)), 1.68, 10.29, '#f3f1ee', { thin: true, scale: [1, 1, 0.15] }); }
   }
+  spots.missions = [1.62, 1.35, -8.6]; R.corridor.box(1.74, 0.95, -8.6, 0.12, 0.9, 1.3, '#2a2350', { thin: true }); R.corridor.box(1.67, 1.02, -8.6, 0.04, 0.76, 1.16, '#ff6a4c', { glow: 0.9 }); R.corridor.shape(ico(0.2, 1), 1.64, 1.4, -8.6, '#ffffff', { thin: true, scale: [0.2, 0.8, 1.7] }); R.corridor.shape(ico(0.2, 1), 1.635, 1.4, -8.5, '#34315a', { thin: true, scale: [0.2, 1.7, 0.5] });
   spots.seek = [1.62, 1.35, -5.9]; R.corridor.box(1.74, 0.95, -5.9, 0.12, 0.9, 1.3, '#2a2350', { thin: true }); R.corridor.box(1.67, 1.02, -5.9, 0.04, 0.76, 1.16, '#ffd04a', { glow: 0.9 }); R.corridor.shape(ico(0.2, 1), 1.64, 1.42, -6.15, '#34315a', { thin: true, scale: [0.2, 1, 1] }); R.corridor.shape(ico(0.2, 1), 1.64, 1.42, -5.65, '#34315a', { thin: true, scale: [0.2, 1, 1] });
 
   // ---- garden: hedges to creep behind, trees, a pond and a row of sprouts
