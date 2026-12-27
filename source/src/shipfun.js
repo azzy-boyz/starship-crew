@@ -62,7 +62,7 @@ function arcade() {
 }
 
 export function tickShip(dt, T) {
-  const { S, P, rooms, W, save } = G; S.lowG = Math.max(0, (S.lowG || 0) - dt); S.party = Math.max(0, (S.party || 0) - dt); const on = song > 0 && W.powered; if (song && !W.powered) G.setSong(0); audio.musicGain(!on ? 0 : S.out ? 0 : Math.max(0.08, 1 - Math.hypot(P.pos.x - 6, P.pos.z + 6) / 24)); if (S.out) return;
+  const { S, P, rooms, W, save } = G; S.lowG = Math.max(0, (S.lowG || 0) - dt); S.party = Math.max(0, (S.party || 0) - dt); const on = song > 0 && (W.powered || S.out); if (song && !W.powered && !S.out) G.setSong(0); audio.musicGain(!on ? 0 : S.out ? G.boxGain || 0 : Math.max(0.08, 1 - Math.hypot(P.pos.x - 6, P.pos.z + 6) / 24)); if (S.out) return;
   const beat = Math.floor(T * 2.1); tiles.forEach((m, i) => m.material.color.set(on ? HUE[(i * 3 + beat) % 7] : '#2a2350').multiplyScalar(on ? (i + beat) % 2 ? 1.15 : 0.35 : 1));
   if (S.party > 0 || (on && S.room === 'galley')) { const c = new THREE.Color().setHSL((T * 0.25) % 1, 0.75, 0.62); for (const id in rooms) if (S.party > 0 || id === 'galley') { const r = rooms[id]; if (r.power > 0.9) r.mat.color.copy(c).multiplyScalar(1.25 + Math.sin(T * 13) * 0.15); } }
   ball.at.p.copy(ball.m.position); if (ball.tick(dt)) { score++; addDust(1); G.toast(score === 1 ? 'What a throw!' : `What a throw! ${score} in total.`); }

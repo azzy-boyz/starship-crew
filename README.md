@@ -14,7 +14,9 @@ A gold marker shows the way, and **J** opens the list of quests.
 
 Out in open space the ship goes on **crew missions**. One person flies, others fire the turrets, and the rest run around on board putting out fires, joining wires and catching gremlins. Robots do any job nobody has taken, so it works alone too. There are four missions: an asteroid belt, a rescue in a minefield, a pirate ambush and an endless run. Start one from the map, the pause menu or the orange sign in the Main Corridor.
 
-**Vehicles and races.** Press Q (or tap Drive) outside to call a buggy that drifts, a jet bike that hovers over water, or a giant mech that stomps and fires jelly. Friends can ride with you or take over when it is empty. Race robots or friends for two laps on any world, with turbo, goo and wobble stars.
+**Vehicles and races.** Press Q (or tap Drive) outside to call a buggy that drifts, a jet bike that hovers over water, or a giant mech that stomps and fires jelly. Friends can ride with you or take over when it is empty. Race robots or friends for two laps on every world except the ghost ship, with turbo, goo and wobble stars.
+
+**Your own base.** Open the map and choose Your base, or walk up to a Free spot sign on any world except the ghost ship. Pick one of four houses, then decorate it with things you buy with stardust or find in the parcels that land on every world each day. Friends can visit, sit in the hot tub and leave a heart in your letter box.
 
 **Team battles** are three against three in the Splat Stadium, a floating arena high above Wobbleton. Capture the flag, play paintball, or paint more of the floor than the other team. Robots fill any empty places, and friends can join while a battle is on.
 

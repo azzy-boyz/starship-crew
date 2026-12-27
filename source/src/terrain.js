@@ -35,6 +35,8 @@ export function groundMaterial(style, map, x0, z0, w, d) {
   };
   m.customProgramCacheKey = () => 'ground' + style; return m;
 }
+// up to four round places where no grass grows: x, z and how wide
+export const cuts = { value: Array.from({ length: 4 }, () => new THREE.Vector3(0, 0, -1)) };
 const TUFT = { meadow: { n: 9000, h: 0.5, tip: '#c8f08a', glow: 0.22, wide: 0.05 }, grass: { n: 9000, h: 0.62, tip: '#8ff5c0', glow: 0.35, wide: 0.05 }, ash: { n: 3600, h: 0.5, tip: '#ff9a4a', glow: 0.5, wide: 0.035 }, snow: { n: 3400, h: 0.42, tip: '#7fc4ff', glow: 0.3, wide: 0.05 }, star: { n: 4200, h: 0.42, tip: '#b79aff', glow: 0.7, wide: 0.03 } };
 // Tufts live in a square that follows the player. Heights and colours are read from two small pictures of the land.
 export function makeGrass(style, low, H, colours, nx, nz, x0, z0, cell) {
@@ -42,11 +44,11 @@ export function makeGrass(style, low, H, colours, nx, nz, x0, z0, cell) {
   for (let b = 0; b < 5; b++) { const a = b * 1.257 + 0.3, dx = Math.cos(a), dz = Math.sin(a), px = -dz * o.wide, pz = dx * o.wide, r = 0.07, l = 0.16 + (b % 3) * 0.05, k = 0.75 + (b % 2) * 0.35; for (const [f, s] of [[0, -1], [0, 1], [1, 0]]) { V.push(dx * (r + l * f) + px * s, f * o.h * k, dz * (r + l * f) + pz * s); K.push(f); } }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setAttribute('f', new THREE.Float32BufferAttribute(K, 1)); const at = new Float32Array(N * 3); let s = 5; for (let i = 0; i < N * 3; i++) { s = (s * 16807) % 2147483647; at[i] = s / 2147483647; } g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 3)); g.instanceCount = N;
   const ht = new THREE.DataTexture(H, nx, nz, THREE.RedFormat, THREE.FloatType), ct = new THREE.DataTexture(colours, nx, nz, THREE.RGBAFormat); ht.needsUpdate = ct.needsUpdate = true; const tip = new THREE.Color(o.tip);
-  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, uniforms: { wind, ht: { value: ht }, ct: { value: ct }, me: { value: new THREE.Vector3() }, fogC: { value: new THREE.Color() }, fogD: { value: 0 }, tip: { value: tip } },
-    vertexShader: `attribute vec3 at;attribute float f;uniform float wind,fogD;uniform vec3 me,tip;uniform sampler2D ht,ct;varying vec3 c;varying float fg;float H(ivec2 i){return texelFetch(ht,i,0).r;}
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, uniforms: { wind, cuts, ht: { value: ht }, ct: { value: ct }, me: { value: new THREE.Vector3() }, fogC: { value: new THREE.Color() }, fogD: { value: 0 }, tip: { value: tip } },
+    vertexShader: `attribute vec3 at;attribute float f;uniform float wind,fogD;uniform vec3 me,tip,cuts[4];uniform sampler2D ht,ct;varying vec3 c;varying float fg;float H(ivec2 i){return texelFetch(ht,i,0).r;}
       void main(){vec2 w=at.xy*${span.toFixed(1)};w=mod(w-me.xz+${(span / 2).toFixed(1)},${span.toFixed(1)})-${(span / 2).toFixed(1)}+me.xz;vec2 u=clamp((w-vec2(${x0.toFixed(1)},${z0.toFixed(1)}))/${cell.toFixed(1)},vec2(0.),vec2(${(nx - 1.01).toFixed(2)},${(nz - 1.01).toFixed(2)}));ivec2 i=ivec2(floor(u));vec2 a=u-floor(u);
       float h0=H(i),h1=H(i+ivec2(1,0)),h2=H(i+ivec2(0,1)),h3=H(i+ivec2(1,1));float y=a.x+a.y<1.?h0+(h1-h0)*a.x+(h2-h0)*a.y:h3+(h2-h3)*(1.-a.x)+(h1-h3)*(1.-a.y);
-      vec4 k=texelFetch(ct,i,0);float d=distance(w,me.xz),z=step(at.z,k.a)*smoothstep(${(span / 2).toFixed(1)},${(span / 2 - 9).toFixed(1)},d)*(.65+.8*fract(at.z*17.));float r=at.x*70.,C=cos(r),S=sin(r);vec3 p=position*z;p.xz=mat2(C,S,-S,C)*p.xz;
+      vec4 k=texelFetch(ct,i,0);float d=distance(w,me.xz),z=step(at.z,k.a)*smoothstep(${(span / 2).toFixed(1)},${(span / 2 - 9).toFixed(1)},d)*(.65+.8*fract(at.z*17.));for(int n=0;n<4;n++)z*=step(cuts[n].z,distance(w,cuts[n].xy));float r=at.x*70.,C=cos(r),S=sin(r);vec3 p=position*z;p.xz=mat2(C,S,-S,C)*p.xz;
       p.x+=f*(sin(wind*1.7+w.x*.35+w.y*.2)*.13+.05*sin(wind*4.+w.y*3.))*z;vec2 away=w-me.xz;float b=smoothstep(1.5,.2,d)*step(abs(me.y-y),1.6);p.xz+=f*normalize(away+.001)*b*.5;p.y*=1.-b*.6;
       vec3 g=k.rgb*k.rgb;c=mix(g*.85,g*1.3+tip*tip*${o.glow.toFixed(2)}*(.35+.65*fract(at.z*7.)),f);vec4 q=viewMatrix*vec4(w.x+p.x,y+p.y-.02,w.y+p.z,1.);fg=1.-exp(-fogD*fogD*q.z*q.z);gl_Position=projectionMatrix*q;}`,
     fragmentShader: 'varying vec3 c;varying float fg;uniform vec3 fogC;void main(){gl_FragColor=vec4(mix(c,fogC,fg),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });

@@ -29,7 +29,7 @@ export const driving = () => !!G?.P.car, seat = () => G?.P.car?.seat ?? -1, mine
 // Is a vehicle allowed here? Not on the ghost ship, in the stadium or on board.
 const where = () => { const { S, W } = G; return !S.out ? 'Vehicles need open ground. Go outside on a world first.' : W.loc === 'ghost' ? 'There is no room to drive on a ghost ship.' : onStage() ? 'No driving in the stadium.' : battling() || seeking() || sneaking() || onMission() ? 'Finish the game you are playing first.' : ''; };
 
-export function setupVehicles(game) { G = game; G.driving = driving; G.racing = race.playing; G.busy = () => battling() || seeking() || sneaking() || onMission(); race.setupRace(G, { cars, KINDS, num, spawn, sit, leave, call, mine, spin, say, dress, spotOn }); }
+export function setupVehicles(game) { G = game; G.driving = driving; G.racing = race.playing; G.busy = () => battling() || seeking() || sneaking() || onMission(); G.leaveCar = () => leave(true); race.setupRace(G, { cars, KINDS, num, spawn, sit, leave, call, mine, spin, say, dress, spotOn }); }
 
 // ---------- making, parking and getting in
 const solidsNear = (V, x, z, r) => { const a = V.at(x - r, z - r), l = new Set([a, V.at(x + r, z - r), V.at(x - r, z + r), V.at(x + r, z + r)]); return l; };
@@ -169,6 +169,7 @@ export const gone = () => { for (const h of [...cars.keys()]) if (h !== me) scra
 
 // ---------- choosing one
 export function openGarage(pick = mine()?.kind ?? 0) {
+  if (G.build?.('list')) return;
   const { el, closePanel } = G; if (race.playing() || race.waiting()) return race.panel(); G.panel('Vehicles and races', (b) => { const row = el('div', '', 'pickrow'), say2 = el('p'); let kind = pick; const set = (i) => { kind = i; [...row.children].forEach((e, k) => e.classList.toggle('sel', k === i)); say2.textContent = KINDS[i].t; }; KINDS.forEach((k, i) => { const e = el('button', k.n); e.onclick = () => set(i); row.append(e); });
     const add = (t, f, cls = 'wide') => { const e = el('button', t, cls); e.onclick = () => { closePanel(); f(); }; b.append(e); }; b.append(row, say2); set(pick); const no = where(); add('Drive it', () => call(kind), 'main wide'); if (mine()) add('Send my vehicle away', dismiss); b.append(el('h3', 'Race'), el('p', 'Two laps through the arches. Grab spinning boxes for tricks.')); add('Race against robots', () => race.solo(kind)); if (net.crew.size) add(`Race everyone (${net.crew.size + 1})`, () => race.invite(kind), 'main wide'); if (no && !no.startsWith('Vehicles')) b.append(el('p', no, 'note')); }); G.$('panel').className = 'seek';
 }

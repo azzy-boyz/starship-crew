@@ -28,7 +28,7 @@ export function setupAction(game) {
 }
 
 // ---------- the zapper
-export const canZap = () => (G.S.out || targets.length > 0) && !G.S.seat && !G.P.fly && !G.P.car;
+export const canZap = () => (G.S.out || targets.length > 0) && !G.S.seat && !G.P.fly && !G.P.car && !G.building?.();
 export const isArmed = () => armed > 0 && canZap();
 export const setTargets = (t) => { targets = t; };
 export const getTargets = () => targets;

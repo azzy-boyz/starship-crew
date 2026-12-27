@@ -30,7 +30,7 @@ export function tickFlop(dt, mx, mz, wantUp, solids, floorAt) {
 const hitHard = (s) => { const { P, S } = G; sfx.thump(Math.min(1, s / 14)); S.shake = Math.max(S.shake, Math.min(0.35, s * 0.018)); burst(P.pos.x, P.pos.y + 0.2, P.pos.z, '#ffe06a', Math.min(10, s | 0), { speed: 3, up: 2.5, t: 0.5, size: 0.13 }); if (s > 6) mischief.score('Ouch', 5); };
 
 // ---------- the helmet bonk: a short dash, head first
-export function bonk() { const { P, S } = G; if (S.mode !== 'play' || S.seat || P.fly || P.car || P.flop || S.down || (P.bonkCool || 0) > 0) return; G.dance(false); P.bonk = 0.32; P.bonkCool = 0.7; P.hit = null; const k = S.out ? 9 : 5; P.vel.x -= Math.sin(P.yaw) * k; P.vel.z -= Math.cos(P.yaw) * k; if (P.ground) P.vel.y = Math.max(P.vel.y, 1.6); P.ground = false; P.face = P.yaw; sfx.toss(); }
+export function bonk() { const { P, S } = G; if (G.build?.('turn')) return; if (S.mode !== 'play' || S.seat || P.fly || P.car || P.flop || S.down || (P.bonkCool || 0) > 0) return; G.dance(false); P.bonk = 0.32; P.bonkCool = 0.7; P.hit = null; const k = S.out ? 9 : 5; P.vel.x -= Math.sin(P.yaw) * k; P.vel.z -= Math.cos(P.yaw) * k; if (P.ground) P.vel.y = Math.max(P.vel.y, 1.6); P.ground = false; P.face = P.yaw; sfx.toss(); }
 export function tickBonk(dt) {
   const { P, S } = G; safe -= dt; P.bonkCool = Math.max(0, (P.bonkCool || 0) - dt); if (!(P.bonk > 0)) return; P.bonk -= dt; if (P.flop) { P.bonk = 0; return; }
   const sx = -Math.sin(P.yaw), sz = -Math.cos(P.yaw), hx = P.pos.x + sx * 0.8, hz = P.pos.z + sz * 0.8; let hit = false, star = P.pos.y + 1.2; P.hit ||= new Set(); const fresh = (o) => !P.hit.has(o) && P.hit.add(o);

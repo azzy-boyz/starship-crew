@@ -35,6 +35,7 @@ function draw(c, near) {
     dot(20, 0, '#ff7a59', u * (big ? 1.7 : 4)); if (big) text(x, 'Your ship', X(20), Y(0) - u * 4, u * 3.1);
     if (V.x?.race) { dot(V.x.race.x, V.x.race.z, '#ffd04a', u * (big ? 1.2 : 3)); if (big) text(x, 'Race', X(V.x.race.x), Y(V.x.race.z) + u * 3.6, u * 2.6); }
     if (big) for (const [name, a, b] of V.sites) text(x, name, X(a), Y(b), u * 3.1);
+    for (const [name, a, b, color] of G.basePins?.() || []) { dot(a, b, color, u * (big ? 1.7 : 4)); if (big) text(x, name, X(a), Y(b) - u * 4, u * 2.8); }
     const to = G.target(); if (to) { let px = X(to[0]), py = Y(to[1]); if (near) { const dx = px - n / 2, dy = py - n / 2, d = Math.hypot(dx, dy), m = n * 0.42; if (d > m) { px = n / 2 + (dx / d) * m; py = n / 2 + (dy / d) * m; } } const r = u * (big ? 2.4 : 6); x.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.6283 - 1.5708, q = i % 2 ? r * 0.45 : r; x.lineTo(px + Math.cos(a) * q, py + Math.sin(a) * q); } x.closePath(); x.fillStyle = '#ffd04a'; x.strokeStyle = '#120b30'; x.lineWidth = u * (big ? 0.6 : 1.4); x.stroke(); x.fill(); if (big) text(x, 'Quest', px, py + u * 4.2, u * 3); }
   } else for (const pass of [0, 1]) for (const id in G.rooms) {
     if (id === 'den' && !G.save.den) continue; const r = G.rooms[id]; if (!pass) { x.beginPath(); x.roundRect(X(r.x0) + 1, Y(r.z0) + 1, (r.x1 - r.x0) * k - 2, (r.z1 - r.z0) * k - 2, u * 0.8); x.fillStyle = r === G.roomAt() ? '#6354b8' : '#3d3273'; x.fill(); x.lineWidth = u * 0.6; x.strokeStyle = r.accent; x.stroke(); continue; }
