@@ -18,6 +18,8 @@ Out in open space the ship goes on **crew missions**. One person flies, others f
 
 **Your own base.** Open the map and choose Your base, or walk up to a Free spot sign on any world except the ghost ship. Pick one of four houses, then decorate it with things you buy with stardust or find in the parcels that land on every world each day. Friends can visit, sit in the hot tub and leave a heart in your letter box.
 
+**Levels and daily challenges.** Almost everything you do earns experience. Three new challenges come out every day, the same for everybody, and finishing all three gives you a rare decoration. Twelve suits, hoverboards and zappers can only be unlocked by levelling up. Tap the box in the top left corner to see your challenges and what comes next.
+
 **Team battles** are three against three in the Splat Stadium, a floating arena high above Wobbleton. Capture the flag, play paintball, or paint more of the floor than the other team. Robots fill any empty places, and friends can join while a battle is on.
 
 **Imposter** is for one to eight players. One of the crew is a gremlin in disguise, who shuts people in cardboard boxes and breaks things. Everyone else does small jobs around the ship, talks it over in meetings and votes. Robots join in until there are seven, so you can also play alone, on either side.

@@ -22,11 +22,12 @@ export function label(text, bubble) {
 const drop = (o) => { o?.removeFromParent(); o?.material.map.dispose(); o?.material.dispose(); };
 
 const dress = (av, p) => { av.setSuit(p.suit); av.setBoard(p.board || 0); av.setGun(p.gun || 0); };
+const tagText = (p) => (p.level ? `Lv ${p.level}  ${p.name}` : p.name);
 export function addOther(p, parent) {
   const old = others.get(p.id);
-  if (old) { dress(old.av, p); if (old.name !== p.name) { drop(old.tag); old.name = p.name; old.tag = label(p.name); old.tag.position.y = 2.02; old.av.group.add(old.tag); } return; }
-  const av = makeAvatar(p.suit), tag = label(p.name); tag.position.y = 2.02; av.group.add(tag); av.group.visible = false; parent.add(av.group);
-  dress(av, p); others.set(p.id, { av, tag, name: p.name, buf: [], pos: av.group.position, speed: 0, face: 0, look: 0, flags: 0 });
+  if (old) { dress(old.av, p); if (old.name !== p.name || old.level !== p.level) { drop(old.tag); old.name = p.name; old.level = p.level; old.tag = label(tagText(p)); old.tag.position.y = 2.02; old.av.group.add(old.tag); } return; }
+  const av = makeAvatar(p.suit), tag = label(tagText(p)); tag.position.y = 2.02; av.group.add(tag); av.group.visible = false; parent.add(av.group);
+  dress(av, p); others.set(p.id, { av, tag, name: p.name, level: p.level, buf: [], pos: av.group.position, speed: 0, face: 0, look: 0, flags: 0 });
 }
 export function removeOther(id) {
   const o = others.get(id); if (!o) return; drop(o.tag); drop(o.bubble); o.av.group.removeFromParent();

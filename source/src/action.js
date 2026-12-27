@@ -75,7 +75,7 @@ export const heal = () => { state.hearts = hearts(); };
 
 // ---------- stardust
 export function loot(x, y, z, n) { while (n > 0) { const worth = n >= 9 ? 5 : 1; n -= worth; const a = Math.random() * 6.283, s = 1.5 + Math.random() * 3; loose.push({ x, y, z, vx: Math.cos(a) * s, vy: 4 + Math.random() * 3, vz: Math.sin(a) * s, w: worth, t: 0 }); } if (loose.length > 80) loose.splice(0, loose.length - 80); }
-export function addDust(n) { G.save.dust += n; comboT = 1.4; combo = Math.min(14, combo + 1); sfx.gem(combo); G.store(); const e = G.$('dust'); e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
+export function addDust(n) { G.save.dust += n; G.xp?.gain(n); comboT = 1.4; combo = Math.min(14, combo + 1); sfx.gem(combo); G.store(); const e = G.$('dust'); e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
 function tickGems(dt, T) {
   const { P, S } = G, V = S.out ? G.world() : null, reach = up('bit') ? 7 : 3.4; let n = 0; const px = P.pos.x, py = P.pos.y + 0.9, pz = P.pos.z;
   const put = (x, y, z, w) => { if (n >= 150) return; O.position.set(x, y, z); O.rotation.set(0, T * 2.4 + x, 0); O.scale.setScalar(w > 1 ? 1.5 : 1); O.updateMatrix(); gemsM.setMatrixAt(n, O.matrix); gemsM.setColorAt(n++, w > 1 ? gold : blue); };

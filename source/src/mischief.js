@@ -18,9 +18,9 @@ export const LIST = [
   ['boxes', 'Look under 12 cardboard boxes', 12, 10, 'boxes'],
 ];
 export function setupMischief(game) { G = game; G.save.fun ||= {}; G.save.did ||= {}; }
-const pay = () => LIST.filter(([id, , need, , k]) => !G.save.did[id] && (G.save.fun[k] || 0) >= need).forEach(([id, what, , dust]) => { G.save.did[id] = 1; G.save.dust += dust; G.store(); setTimeout(() => { audio.sfx.win(); G.toast(`Quest done: ${what}! +${dust} stardust`); }, 700); });
-export function count(k, by = 1) { G.save.fun[k] = (G.save.fun[k] || 0) + by; pay(); }
-export function best(k, v) { if (v > (G.save.fun[k] || 0)) { G.save.fun[k] = Math.floor(v); pay(); } }
+const pay = () => LIST.filter(([id, , need, , k]) => !G.save.did[id] && (G.save.fun[k] || 0) >= need).forEach(([id, what, , dust]) => { G.save.did[id] = 1; G.save.dust += dust; G.xp?.gain(dust * 2); G.store(); setTimeout(() => { audio.sfx.win(); G.toast(`Quest done: ${what}! +${dust} stardust`); }, 700); });
+export function count(k, by = 1) { G.save.fun[k] = (G.save.fun[k] || 0) + by; G.xp?.did(k, by); pay(); }
+export function best(k, v) { G.xp?.best(k, v); if (v > (G.save.fun[k] || 0)) { G.save.fun[k] = Math.floor(v); pay(); } }
 // A new kind of thing within a combo is worth more than the same thing again.
 export function score(name, p) { if (!p || !G.S.out) return; const same = (seen[name] = (seen[name] || 0) + 1); n++; pts += Math.max(1, Math.round(p / Math.min(4, 1 + (same - 1) * 0.25))); last = name; t = 2.8; best('combo', n); const e = G.$('combo'); e.hidden = false; e.firstChild.textContent = `${pts}`; e.lastChild.textContent = n > 1 ? `${name}, ${n} in a row` : name; e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
 export function tick(dt) {
@@ -28,6 +28,6 @@ export function tick(dt) {
   const e = G.$('combo'); if (dust) { G.save.dust += dust; audio.sfx.pick(); e.firstChild.textContent = `+${dust} stardust`; e.lastChild.textContent = `${total} points`; setTimeout(() => { if (!n) e.hidden = true; }, 1600); } else e.hidden = true; G.store();
 }
 export function panel() {
-  const { el, save } = G; G.panel('Quests', (b) => { b.append(el('h3', 'Main quests'), ...G.story(), el('h3', 'Side quests')); const done = LIST.filter((q) => save.did[q[0]]).length; b.append(el('p', `${done} of ${LIST.length} done. You have ${save.fun.points || 0} points in all.`)); for (const [id, what, need, dust, k] of [...LIST].sort((a, c) => (save.did[a[0]] || 0) - (save.did[c[0]] || 0))) { const r = el('div', '', 'person'), w = el('div'), have = Math.min(need, save.fun[k] || 0); w.append(el('b', what), el('span', save.did[id] ? 'Done' : need > 1 ? `${have} of ${need}` : 'Not yet')); r.append(w, el('span', save.did[id] ? 'Paid' : `${dust} stardust`)); if (save.did[id]) r.classList.add('online'); b.append(r); } });
+  const { el, save } = G; G.panel('Quests', (b) => { G.levelRows(b); b.append(el('h3', 'Main quests'), ...G.story(), el('h3', 'Side quests')); const done = LIST.filter((q) => save.did[q[0]]).length; b.append(el('p', `${done} of ${LIST.length} done. You have ${save.fun.points || 0} points in all.`)); for (const [id, what, need, dust, k] of [...LIST].sort((a, c) => (save.did[a[0]] || 0) - (save.did[c[0]] || 0))) { const r = el('div', '', 'person'), w = el('div'), have = Math.min(need, save.fun[k] || 0); w.append(el('b', what), el('span', save.did[id] ? 'Done' : need > 1 ? `${have} of ${need}` : 'Not yet')); r.append(w, el('span', save.did[id] ? 'Paid' : `${dust} stardust`)); if (save.did[id]) r.classList.add('online'); b.append(r); } });
 }
 export const showing = () => n > 0; void last;
