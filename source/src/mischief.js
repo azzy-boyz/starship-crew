@@ -15,6 +15,7 @@ export const LIST = [
   ['gwin', 'Win a game of imposter as the crew', 1, 20, 'gwin'], ['gwinbad', 'Win a game of imposter as the gremlin', 1, 25, 'gwinbad'], ['bwin', 'Win a team battle', 1, 25, 'bwin'], ['bflag', 'Bring home 5 flags in capture the flag', 5, 25, 'flags'], ['bsplat', 'Splat 30 players or robots', 30, 25, 'splats'], ['gjobs', 'Finish 20 jobs in imposter games', 20, 20, 'jobs'],
   ['drive', 'Call a vehicle', 1, 8, 'called'], ['drift', 'Drift around 15 corners in the buggy', 15, 15, 'drift'], ['ram', 'Ram 60 things with a vehicle', 60, 18, 'ram'], ['stomp', 'Stomp 10 times in the giant mech', 10, 18, 'stomp'], ['carair', 'Stay in the air for 3 seconds in a vehicle', 3, 15, 'carair', 1], ['race1', 'Win a race', 1, 25, 'racewin'], ['race2', 'Win a race against a friend', 1, 30, 'racepals'], ['tricks', 'Use 15 tricks in races', 15, 18, 'tricks'], ['ride', 'Give a friend a ride', 1, 15, 'passenger'],
   ['base', 'Build your own base', 1, 15, 'base'], ['placed', 'Put 20 things in your base', 20, 20, 'placed'], ['cosy', 'Make your base wonderful', 4, 40, 'cosy', 1], ['parcel', 'Open 10 parcels', 10, 25, 'parcel'], ['visit', 'Visit a friend\'s base', 1, 15, 'visit'], ['heart', 'Get a heart for your base', 1, 15, 'hearts'],
+  ['giant', 'Help beat a giant', 1, 30, 'giant'], ['giant5', 'Help beat 5 giants', 5, 60, 'giant'], ['headbonk', 'Bonk a giant on the head', 1, 20, 'headbonk'],
   ['boxes', 'Look under 12 cardboard boxes', 12, 10, 'boxes'],
 ];
 export function setupMischief(game) { G = game; G.save.fun ||= {}; G.save.did ||= {}; }

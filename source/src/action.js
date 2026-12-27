@@ -10,7 +10,7 @@ import * as mischief from './mischief.js';
 import * as audio from './audio.js';
 const { sfx } = audio;
 
-let G, gun, bit, bolts = [], targets = [], gemsM, loose = [], cool = 0, kick = 0, safe = 0, calm = 0, armed = 0, foe = null, foeT = 0, combo = 0, comboT = 0, hud = '', aimV = new THREE.Vector3(), v = new THREE.Vector3(), side = new THREE.Vector3(), O = new THREE.Object3D(), blue = new THREE.Color('#7fdcff').multiplyScalar(1.35), gold = new THREE.Color('#ffc83a').multiplyScalar(1.5);
+let G, gun, bit, bolts = [], targets = [], extra = [], gemsM, loose = [], cool = 0, kick = 0, safe = 0, calm = 0, armed = 0, foe = null, foeT = 0, combo = 0, comboT = 0, hud = '', aimV = new THREE.Vector3(), v = new THREE.Vector3(), side = new THREE.Vector3(), O = new THREE.Object3D(), blue = new THREE.Color('#7fdcff').multiplyScalar(1.35), gold = new THREE.Color('#ffc83a').multiplyScalar(1.5);
 const POWER = [1, 1.5, 2.2, 3], RATE = [1, 0.92, 0.83, 0.71], shapes = {}, PARTY = ['#ff5a7a', '#6fd8ff', '#ffe06a', '#7dffa0', '#d79aff'];
 export const wield = (i) => { gun.userData.z.userData.kind(i); };
 export const SHOP = [
@@ -31,12 +31,12 @@ export function setupAction(game) {
 export const canZap = () => (G.S.out || targets.length > 0) && !G.S.seat && !G.P.fly && !G.P.car && !G.building?.();
 export const isArmed = () => armed > 0 && canZap();
 export const setTargets = (t) => { targets = t; };
-export const getTargets = () => targets;
+export const getTargets = () => (extra.length && G.S.out ? [...targets, ...extra] : targets), setExtra = (t) => { extra = t; };
 export function zap() {
   if (cool > 0 || !canZap() || G.S.mode !== 'play') return; const { S, P, eye, dir } = G, l = up('zap'), kind = G.save.gun, g = GUNS[kind]; cool = g.rate * RATE[l]; kick = 1; armed = 5; aimV.copy(dir); let best = G.isTouch ? 0.955 : 0.985;
   // lean towards whatever you are nearly pointing at
   const consider = (x, y, z, vz = 0) => { v.set(x, y, z).sub(eye); if (vz) v.z += (vz * v.length()) / g.v; const d = v.length(); if (d > Math.min(34, g.v * g.life)) return; v.divideScalar(d); const q = v.dot(dir) + (d < 5 ? 0.03 : 0); if (q > best) { best = q; aimV.copy(v); } };
-  if (S.out) for (const f of G.world().foes || []) if (!f.dead && f.g.visible) consider(f.x, f.y + (f.kind === 2 ? 0 : HIT.TALL[f.kind] * 0.55), f.z); for (const t of targets) consider(t.p.x, t.p.y, t.p.z, t.vz); if (S.out && best < 0.99) for (const p of G.stuff().all) if (p.gone <= 0 && (p.K.pop || p.K.boom)) { const b = best; if (best < 0.993) best = 0.993; consider(p.x, p.y, p.z); if (best === 0.993) best = b; }
+  if (S.out) for (const f of G.world().foes || []) if (!f.dead && f.g.visible) consider(f.x, f.y + (f.kind === 2 ? 0 : HIT.TALL[f.kind] * 0.55), f.z); for (const t of getTargets()) if (!t.soft) consider(t.p.x, t.p.y, t.p.z, t.vz); if (S.out && best < 0.99) for (const p of G.stuff().all) if (p.gone <= 0 && (p.K.pop || p.K.boom)) { const b = best; if (best < 0.993) best = 0.993; consider(p.x, p.y, p.z); if (best === 0.993) best = b; }
   side.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw)); v.copy(eye).addScaledVector(side, 0.2).addScaledVector(aimV, 0.5); v.y -= 0.18; if (S.third) v.copy(P.pos).addScaledVector(side, 0.36).addScaledVector(aimV, 0.7).setY(P.pos.y + 1.3); const far = v.clone(); v.copy(eye).addScaledVector(aimV, 26).sub(far).normalize();
   if (G.battle?.playing()) { if (G.battle.fire(far, v)) { cool = 0.27; burst(far.x, far.y, far.z, '#ffffff', 2, { speed: 1, up: 0.6, t: 0.16, size: 0.1, g: 0 }); if (S.third) P.face = P.yaw; } else cool = 0.1; return; }
   if (g.up < 0) v.y += Math.min(0.22, 26 * -g.up / (g.v * g.v) * 0.28); shot(far.x, far.y, far.z, v, l, true, kind); burst(far.x, far.y, far.z, kind ? g.glow : ZAP[l], 3, { speed: 1, up: 0.6, t: 0.16, size: 0.1, g: 0 }); if (S.third) P.face = P.yaw; const r = (n) => Math.round(n * 100) / 100; sendCrew({ t: 'act', a: [1, r(far.x), r(far.y), r(far.z), r(v.x), r(v.y), r(v.z), l + kind * 4] });
@@ -56,7 +56,7 @@ function tickBolts(dt) {
     for (let i = 0; i < n && !done; i++) {
       const ox = q.x, oy = q.y, oz = q.z; q.x += sx; q.y += sy; q.z += sz;
       if (V) for (const f of V.foes || []) { if (f.dead || !f.g.visible) continue; const h = HIT.TALL[f.kind], c = f.kind === 2 ? f.y : Math.max(f.y + 0.3, Math.min(f.y + h - 0.3, q.y)); if (Math.hypot(q.x - f.x, q.z - f.z) < HIT.R[f.kind] + 0.25 + size && Math.abs(q.y - c) < (f.kind === 2 ? 0.75 : 0.5) + size) { done = true; if (b.mine) { sfx.hit(); if (g.slow) f.slow = 1.6; hurtFoe(f, POWER[b.level] * g.dmg); } break; } }
-      if (!done && b.mine) for (const t of targets) if (q.distanceTo(t.p) < t.r + 0.2 + size) { done = true; t.hit(t); break; }
+      if (!done && b.mine) for (const t of getTargets()) if (q.distanceTo(t.p) < t.r + 0.2 + size) { done = true; t.hit(t, POWER[b.level] * g.dmg); break; }
       if (!done && b.mine && stuff) { const p = stuff.hit(q.x, q.y, q.z, 0.12 + size); if (p) { done = true; const k = g.kick * (1 + b.level * 0.12) * Math.max(0.6, p.K.m) ** 0.6, s = b.v.length() || 1; stuff.knock(p, b.v.x / s * k, g.lift ? g.lift * Math.max(0.6, p.K.m) ** 0.6 : k * 0.35 + 1.5, b.v.z / s * k, true); if (p.K.boom) p.fuse ||= 0.35; if (p.K.pop && !g.lift && g.kick > 6) stuff.knock(p, b.v.x / s * 20, 4, b.v.z / s * 20, true); } }
       if (!done) { const under = V && q.y < V.height(q.x, q.z), wall = !under && G.solids(q).find((c) => c.on && q.x > c.x0 && q.x < c.x1 && q.y > c.y0 && q.y < c.y1 && q.z > c.z0 && q.z < c.z1); if (under || wall) { if (b.hops-- > 0) { if (under || oy > wall.y1 || oy < wall.y0) b.v.y = Math.abs(b.v.y) * (oy < (wall?.y0 ?? -99) ? -0.8 : 0.8) + (under ? 1.5 : 0); else if (ox < wall.x0 || ox > wall.x1) b.v.x *= -0.9; else b.v.z *= -0.9; q.set(ox, oy, oz); sfx.bounce(); break; } done = true; } }
       if (!done && !V && q.y < 0.05) { if (b.hops-- > 0) { b.v.y = Math.abs(b.v.y) * 0.8; q.y = 0.06; break; } done = true; }

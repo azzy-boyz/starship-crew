@@ -20,6 +20,8 @@ Out in open space the ship goes on **crew missions**. One person flies, others f
 
 **Levels and daily challenges.** Almost everything you do earns experience. Three new challenges come out every day, the same for everybody, and finishing all three gives you a rare decoration. Twelve suits, hoverboards and zappers can only be unlocked by levelling up. Tap the box in the top left corner to see your challenges and what comes next.
 
+**Giants.** Every 20 minutes something enormous lands in every online world, and everybody there has to beat it together. Zap the glowing buttons, break its shield and use the jump pads to bonk it on the head. In story mode and in crews you can call one yourself: open the map and choose Giants.
+
 **Team battles** are three against three in the Splat Stadium, a floating arena high above Wobbleton. Capture the flag, play paintball, or paint more of the floor than the other team. Robots fill any empty places, and friends can join while a battle is on.
 
 **Imposter** is for one to eight players. One of the crew is a gremlin in disguise, who shuts people in cardboard boxes and breaks things. Everyone else does small jobs around the ship, talks it over in meetings and votes. Robots join in until there are seven, so you can also play alone, on either side.

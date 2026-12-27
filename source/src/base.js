@@ -55,9 +55,9 @@ function show(B) {
   const m = new THREE.Mesh(mergeGeometries(clean(body)), mat); m.castShadow = m.receiveShadow = true; s.g.add(m, new THREE.Mesh(mergeGeometries(clean(glow)), hot)); G.people.add(s.g);
   // the floor, and the wall with its doorway
   for (const [w, d] of [[7, 3], [5.6, 5.4], [3, 7]]) { solid(V, s, p.x, p.z, w, d, p.y - 1.4, p.y + 0.13); } for (let i = 0; i < 30; i++) { const a = i / 30 * TAU, x = Math.sin(a) * HOUSE_R, z = Math.cos(a) * HOUSE_R; if (z < -3.35) continue; const [wx, wz] = turn(p, x, z); solid(V, s, wx, wz, 0.62, 0.62, p.y - 1.4, p.y + 2.6); }
-  for (const z of [-4.0, -4.5]) { const [wx, wz] = turn(p, 0, z); solid(V, s, wx, wz, 1.2, 1.2, p.y - 1.2, p.y + (z < -4.2 ? -0.1 : 0.06)); } shown.set(B.h, s);
+  for (const z of [-4.0, -4.5]) { const [wx, wz] = turn(p, 0, z); solid(V, s, wx, wz, 1.2, 1.2, p.y - 1.2, p.y + (z < -4.2 ? -0.1 : 0.06)); } V.stir?.(); shown.set(B.h, s);
 }
-function hide(h) { const s = shown.get(h); if (!s) return; s.solids.forEach((c) => { c.on = false; }); s.g.traverse((o) => o.geometry?.dispose()); s.g.removeFromParent(); shown.delete(h); }
+function hide(h) { const s = shown.get(h); if (!s) return; s.solids.forEach((c) => { c.on = false; }); G.world()?.stir?.(); s.g.traverse((o) => o.geometry?.dispose()); s.g.removeFromParent(); shown.delete(h); }
 
 // ---------- claiming, moving and decorating
 const cosy = (B) => new Set(B.items.map((q) => q[0])).size * 10 + B.items.length * 2, level = (B) => NEED.filter((n) => cosy(B) >= n).length - 1, room = (B) => 24 + level(B) * 10;
@@ -66,8 +66,8 @@ function claim(p, house, color) {
   const { save: s } = G, old = s.base; if (!old) for (const k in START) s.have[k] = (s.have[k] || 0) + START[k]; s.base = { loc: G.W.loc, plot: p.i, house, color, ver: (old?.ver || 0) + 1, hearts: old?.hearts || 0, lvl: old?.lvl || 0, items: old?.items || [] }; known.delete(me); save(); hide(me); const B = known.get(me); share(); stand(B.at); sfx.power(); for (let i = 0; i < 4; i++) confetti(B.at.x + (Math.random() - 0.5) * 8, B.at.y + 5, B.at.z + (Math.random() - 0.5) * 8); mischief.count('base'); G.toast(old ? 'Your base has moved, with everything in it!' : 'Welcome home! You got a starter kit of things to put down.'); setTimeout(() => { if (G.S.mode === 'play' && !old) start(); }, 2600);
 }
 const stand = (p) => { const { P } = G, [x, z] = turn(p, 0, -7.6); P.pos.set(x, G.world().height(x, z) + 0.1, z); P.vel.set(0, 0, 0); P.yaw = P.face = p.yaw + Math.PI; P.pitch = 0; P.fly = P.flop = null; };
-const cannot = () => { const { S, W } = G; return S.jump || S.leave ? 'Wait until the ship has arrived.' : !S.out && !W.powered ? 'The ship needs power first. Put the three power cells in the reactor.' : G.busy() || G.racing() ? 'Finish the game you are playing first.' : S.down || G.P.fly ? 'Not right now.' : ''; };
-function travel(loc) { const { S, W } = G; if (G.driving()) G.leaveCar(); S.seat = null; if (S.out && (W.loc !== loc || G.P.pos.y > 25)) G.goIn(true); if (W.loc !== loc) G.arrive(loc); if (!S.out) G.goOut(true); G.blink(); }
+export const cannot = () => { const { S, W } = G; return S.jump || S.leave ? 'Wait until the ship has arrived.' : !S.out && !W.powered ? 'The ship needs power first. Put the three power cells in the reactor.' : G.busy() || G.racing() ? 'Finish the game you are playing first.' : S.down || G.P.fly ? 'Not right now.' : ''; };
+export function travel(loc) { const { S, W } = G; if (G.driving()) G.leaveCar(); S.seat = null; if (S.out && (W.loc !== loc || G.P.pos.y > 25)) G.goIn(true); if (W.loc !== loc) G.arrive(loc); if (!S.out) G.goOut(true); G.blink(); }
 function visit(h) { const no = cannot(); if (no) return G.toast(no); const B = known.get(h); if (!B) return G.toast('That base is not there any more.'); travel(B.loc); share(); if (!B.at) return; stand(B.at); sfx.arrive(); G.toast(h === me ? 'Home sweet home.' : `Welcome to ${who(B)} base!`); if (h !== me) mischief.count('visit'); G.objective(); }
 function findSpot() { const no = cannot(); if (no) return G.toast(no); const loc = ['space', 'ghost'].includes(G.W.loc) ? 'home' : G.W.loc; if (!G.S.out || G.W.loc !== loc) travel(loc); const l = free().sort((a, b) => Math.hypot(a.x - G.P.pos.x, a.z - G.P.pos.z) - Math.hypot(b.x - G.P.pos.x, b.z - G.P.pos.z)); if (!l.length) return G.toast('Every plot here is taken. Try another world.'); stand(l[0]); G.blink(); G.toast('Here is a nice free spot. Walk up to the sign to build here.'); }
 function chooseHouse(done, title, b0 = mine()) {
