@@ -40,7 +40,7 @@ export function setupVoyage(game) {
 function build(loc) {
   if (!MAKE[loc]) return; if (!built[loc]) {
     const w = built[loc] = MAKE[loc](G.isTouch), T = (p, l, a, o = {}) => G.thing(p, l, a, { ...o, out: true, when: () => G.W.loc === loc && (!o.when || o.when()) }); w.group.visible = false; G.scene.add(w.group); w.fogO = new THREE.FogExp2(...(w.fog || ['#16324f', 0.0135]));
-    T([LIFT[0], GROUND + 1.2, LIFT[1]], () => 'Ride the light up to the ship', () => goIn(), { r: 3.2 }); Q[loc] = quests[loc]?.(G, w, T) || { goal: () => '' }; w.x = makeExtras(loc, w, G, T); w.setup?.(G, T, w.x); w.stuff.done(); solidify(w, [w.bodyM, w.glowM, ...w.x.mats]);
+    T([LIFT[0], GROUND + 1.2, LIFT[1]], () => 'Ride the light up to the ship', () => goIn(), { r: 3.2 }); Q[loc] = quests[loc]?.(G, w, T) || { goal: () => '' }; w.x = makeExtras(loc, w, G, T); w.setup?.(G, T, w.x); w.stuff.done(); solidify(w, [w.bodyM, w.glowM, ...w.x.mats]); w.snap = [...w.solids, ...w.extraSolids].map((c) => ({ ...c }));
   }
   if (V && V !== built[loc]) V.group.visible = false; V = built[loc];
 }
@@ -56,7 +56,7 @@ export function goOut(quiet) { const { S, P } = G; build(G.W.loc); P.fly = null;
 export function goIn(quiet) { const { S, P } = G; S.out = false; P.fly = null; P.flop = null; V?.stuff?.drop(); V?.leave?.(); Q[G.W.loc]?.leave?.(); mark.visible = false; G.setBoard(false); clearLoot(); clearShots(); V?.x?.stop(); P.pos.set(6.3, 0, -2.5); P.vel.set(0, 0, 0); P.yaw = P.face = Math.PI / 2; P.pitch = 0; S.room = ''; if (!quiet) { blink(); sfx.air(); } place(); G.objective(); }
 
 // ---------- jumping
-export function askJump(to) { const { S, W } = G; if (S.jump || W.loc === to) return; if (G.battle?.playing()) return G.toast('Finish the team battle first.'); const no = onMission() || shut(to); if (no) return G.toast(no); jump(to); }
+export function askJump(to) { const { S, W } = G; if (S.jump || W.loc === to) return; if (G.battle?.playing()) return G.toast('Finish the team battle first.'); if (G.racing()) return G.toast('Finish the race first.'); const no = onMission() || shut(to); if (no) return G.toast(no); jump(to); }
 export function jump(to) { const { S } = G; if (S.out) goIn(); S.lock = 'in'; S.jump = { t: 0, to, go: false, n: 0 }; sfx.jump(); G.toast(`Course set for ${LABEL[to]}. Hold on!`); }
 // Straight to where another player is: their world, or the ship if they are on board.
 export function fastTo(id) {
@@ -107,7 +107,7 @@ export function tick(dt, T, eye, dir, px) {
   }
   if (!V?.group.visible) return; V.update(dt, T, has, eye, S.out, px, P); if (!S.out) return; V.followSolids(P);
   const name = V.region(P.pos.x, P.pos.z, P.pos.y); if (name !== zoneName) { zoneName = name; S.room = ''; G.$('room').textContent = name; }
-  { const m = target(); mark.visible = !!m; if (m) { const d = Math.hypot(m[0] - P.pos.x, m[1] - P.pos.z); mark.position.set(m[0], V.height(m[0], m[1]) - 1, m[1]); mark.material.opacity = Math.min(0.3, Math.max(0, d - 5) * 0.03) * (0.85 + Math.sin(T * 2.4) * 0.15); } } if (!P.fly && !P.ride) hazards(dt); Q[W.loc].tick?.(dt, T, eye, dir); if (S.mode !== 'menu') V.x.tick(dt);
+  { const m = target(); mark.visible = !!m; if (m) { const d = Math.hypot(m[0] - P.pos.x, m[1] - P.pos.z); mark.position.set(m[0], V.height(m[0], m[1]) - 1, m[1]); mark.material.opacity = Math.min(0.3, Math.max(0, d - 5) * 0.03) * (0.85 + Math.sin(T * 2.4) * 0.15); } } if (!P.fly && !P.ride && !P.car) hazards(dt); Q[W.loc].tick?.(dt, T, eye, dir); if (S.mode !== 'menu') V.x.tick(dt);
 }
 export const crateAct = () => {
   if (has('v.box')) return G.log('The black crate', ['A small music box turns slowly. Four slow notes.', 'Beside it is a piece of a star map, one of three. The other two are hidden on other worlds.']);

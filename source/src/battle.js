@@ -29,7 +29,7 @@ export const playing = () => !!g, onStage = () => !!V && G.S.out && G.W.loc === 
 export const pace = () => { if (!g || !G.P.ground) return 1; const o = A.owner(G.P.pos.x, G.P.pos.z), t = g.team.get(me), f = g.flags.some((q) => q.st === 1 && q.h === me) ? 0.95 : 1; return (o === t ? 1.22 : o >= 0 ? 0.74 : 1) * f; };
 
 // ---------- starting
-const cannot = () => { const { S, W } = G; return g || wait ? 'You are already playing.' : !S.out && !W.powered ? 'The ship needs power first. Put the three power cells in the reactor.' : S.jump || S.leave ? 'Wait until the ship has arrived.' : seeking() ? 'Finish hide and seek first.' : sneaking() ? 'Finish the imposter game first.' : onMission() ? 'Finish the mission first.' : ''; };
+const cannot = () => { const { S, W } = G; return g || wait ? 'You are already playing.' : !S.out && !W.powered ? 'The ship needs power first. Put the three power cells in the reactor.' : S.jump || S.leave ? 'Wait until the ship has arrived.' : seeking() ? 'Finish hide and seek first.' : sneaking() ? 'Finish the imposter game first.' : onMission() ? 'Finish the mission first.' : G.racing() ? 'Finish the race first.' : ''; };
 export function openBattle() {
   const { el, closePanel } = G; if (g) return G.panel('Team battle', (b) => { b.append(el('p', `You are on the ${TEAMS[g.team.get(me)]} team.`)); const q = el('button', 'Leave the battle', 'wide'); q.onclick = () => { closePanel(); leave(); }; b.append(q); }); const no = cannot(); if (no) return G.toast(no);
   let who = net.crew.size ? 1 : 0; G.panel('Team battles', (b) => {

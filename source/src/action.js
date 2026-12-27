@@ -28,7 +28,7 @@ export function setupAction(game) {
 }
 
 // ---------- the zapper
-export const canZap = () => (G.S.out || targets.length > 0) && !G.S.seat && !G.P.fly;
+export const canZap = () => (G.S.out || targets.length > 0) && !G.S.seat && !G.P.fly && !G.P.car;
 export const isArmed = () => armed > 0 && canZap();
 export const setTargets = (t) => { targets = t; };
 export const getTargets = () => targets;
@@ -68,7 +68,7 @@ function tickBolts(dt) {
 
 // ---------- hearts
 export function hurt(n, x, z) {
-  const { P, S } = G; if (safe > 0 || S.down || P.flop || S.mode !== 'play' || P.fly || S.jump) return; safe = 1.1; calm = 0; state.hearts -= n; const dx = P.pos.x - x, dz = P.pos.z - z, d = Math.hypot(dx, dz) || 1; P.vel.x = (dx / d) * 8; P.vel.z = (dz / d) * 8; P.vel.y = 3; P.ground = false; P.stun = 0.25; S.shake = 0.5; sfx.ouch(); const f = G.$('hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  const { P, S } = G; if (safe > 0 || S.down || P.car || P.flop || S.mode !== 'play' || P.fly || S.jump) return; safe = 1.1; calm = 0; state.hearts -= n; const dx = P.pos.x - x, dz = P.pos.z - z, d = Math.hypot(dx, dz) || 1; P.vel.x = (dx / d) * 8; P.vel.z = (dz / d) * 8; P.vel.y = 3; P.ground = false; P.stun = 0.25; S.shake = 0.5; sfx.ouch(); const f = G.$('hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
   if (state.hearts <= 0) { state.hearts = 0; S.down = true; G.unflop(); G.setBoard(false); G.$('fade').classList.add('on'); setTimeout(() => { S.down = false; state.hearts = hearts(); safe = 3; if (S.out) G.goOut(true); clearShots(); G.$('fade').classList.remove('on'); G.toast('Your suit beamed you back to the landing site. Your stardust is safe.'); }, 900); }
 }
 export const heal = () => { state.hearts = hearts(); };
@@ -102,9 +102,9 @@ export function shop() {
 export function tickAction(dt, T, eye) {
   const { S, P, $ } = G; cool -= dt; safe -= dt; armed -= dt; kick = Math.max(0, kick - dt * 6); comboT -= dt; if (comboT < 0) combo = 0; calm += dt; mischief.tick(dt); if (calm > 6 && state.hearts < hearts() && !S.down) { calm = 4; state.hearts++; }
   if (S.mode === 'play' && G.firing()) zap(); if (S.out) { const V = G.world(); if (V.foes) tickFoes(dt, T, V, eye); } tickBolts(dt); tickGems(dt, T);
-  gun.visible = canZap() && !S.third && !S.locker && !P.board && !P.flop && !(P.bonk > 0) && S.mode === 'play'; if (gun.visible) { const b = G.bob(), m = Math.min(1, P.speed / 5); gun.scale.setScalar(0.72); gun.position.set(0.25 + Math.sin(b / 2) * 0.014 * m, -0.225 + Math.abs(Math.cos(b / 2)) * 0.014 * m + Math.sin(T * 1.6) * 0.003 - G.sprint() * 0.05, -0.44 + kick * 0.08); gun.rotation.set(kick * 0.16 - G.sprint() * 0.35, 0.09 + G.sprint() * 0.3, Math.sin(b / 2) * 0.02 * m); gun.userData.arm.material.color.set(G.suit()); }
+  gun.visible = canZap() && !S.third && !S.locker && !P.board && !P.car && !P.flop && !(P.bonk > 0) && S.mode === 'play'; if (gun.visible) { const b = G.bob(), m = Math.min(1, P.speed / 5); gun.scale.setScalar(0.72); gun.position.set(0.25 + Math.sin(b / 2) * 0.014 * m, -0.225 + Math.abs(Math.cos(b / 2)) * 0.014 * m + Math.sin(T * 1.6) * 0.003 - G.sprint() * 0.05, -0.44 + kick * 0.08); gun.rotation.set(kick * 0.16 - G.sprint() * 0.35, 0.09 + G.sprint() * 0.3, Math.sin(b / 2) * 0.02 * m); gun.userData.arm.material.color.set(G.suit()); }
   bit.visible = !!up('bit') && !S.third && !S.locker && S.mode !== 'menu'; if (bit.visible) { v.set(P.pos.x - Math.sin(P.yaw - 0.7) * 2.2, P.pos.y + 1.75 + Math.sin(T * 2.1) * 0.08, P.pos.z - Math.cos(P.yaw - 0.7) * 2.2); if (bit.position.distanceTo(v) > 12) bit.position.copy(v); v.addScaledVector(P.vel, 0.1), bit.position.lerp(v, Math.min(1, dt * 9)); bit.rotation.y += Math.atan2(Math.sin(P.yaw - bit.rotation.y), Math.cos(P.yaw - bit.rotation.y)) * Math.min(1, dt * 5); }
-  if (S.out && S.third) shadow(P.pos.x, G.world().height(P.pos.x, P.pos.z) > P.pos.y - 6 ? Math.max(G.world().height(P.pos.x, P.pos.z), P.floor ?? -99) : P.pos.y, P.pos.z, 0.62, P.floor > G.world().height(P.pos.x, P.pos.z) + 0.05 ? null : G.world().height); else if (S.third && !S.seat) shadow(P.pos.x, P.floor || 0, P.pos.z, 0.55);
+  if (S.out && S.third && !P.car) shadow(P.pos.x, G.world().height(P.pos.x, P.pos.z) > P.pos.y - 6 ? Math.max(G.world().height(P.pos.x, P.pos.z), P.floor ?? -99) : P.pos.y, P.pos.z, 0.62, P.floor > G.world().height(P.pos.x, P.pos.z) + 0.05 ? null : G.world().height); else if (S.third && !S.seat) shadow(P.pos.x, P.floor || 0, P.pos.z, 0.55);
   foeT -= dt; const fb = $('foe'), show = foeT > 0 && foe && S.out; fb.hidden = !show; if (show) { $('foename').textContent = foe.name; $('foebar').style.width = `${Math.max(0, foe.hp / foe.max) * 100}%`; }
   const s = `${state.hearts}/${hearts()}/${G.save.dust}`; if (s !== hud) { hud = s; $('hearts').replaceChildren(...Array.from({ length: hearts() }, (_, i) => { const e = document.createElement('i'); if (i >= state.hearts) e.className = 'off'; return e; })); $('dust').textContent = G.save.dust; }
 }

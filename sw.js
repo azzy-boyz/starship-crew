@@ -1,5 +1,5 @@
 // Keeps the game on the device so it opens with no internet, and swaps in new versions
-const V = '1.4.0-a6542ee9', C = 'starship-' + V;
+const V = '1.5.0-1e06e9aa', C = 'starship-' + V;
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const c = await caches.open(C), page = await fetch('./', { cache: 'reload' });
   // GitHub can serve the old page for a few minutes after an update. Wait for the matching one.

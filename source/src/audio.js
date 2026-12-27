@@ -13,6 +13,11 @@ export function start(vol) {
 }
 export const volume = (v) => { if (out) out.gain.value = v; };
 export const engine = (v) => { if (humGain) humGain.gain.setTargetAtTime(v, ac.currentTime, 0.8); };
+// A soft engine while you drive. n: 0 off, 1 buggy, 2 jet bike, 3 mech
+let mot; export function motor(n, k = 0, fast) {
+  if (!ac || (!n && !mot)) return; if (!mot) { const g = ac.createGain(), f = ac.createBiquadFilter(), o = ac.createOscillator(), p = ac.createOscillator(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 300; o.type = 'triangle'; p.type = 'sawtooth'; const q = ac.createGain(); q.gain.value = 0.25; o.connect(f); p.connect(q).connect(f); f.connect(g).connect(out); o.start(); p.start(); mot = { g, f, o, p, on: 0 }; }
+  const t = ac.currentTime; if (!n) { if (mot.on) { mot.on = 0; mot.g.gain.setTargetAtTime(0, t, 0.12); } return; } mot.on = n; const hz = [0, 46, 88, 34][n] * (1 + k * [0, 1.25, 1.5, 0.3][n]); mot.o.frequency.setTargetAtTime(hz, t, 0.08); mot.p.frequency.setTargetAtTime(hz * 1.01, t, 0.08); mot.f.frequency.setTargetAtTime(220 + k * 420 + (fast ? 200 : 0), t, 0.1); mot.g.gain.setTargetAtTime(0.018 + k * 0.05 + (fast ? 0.015 : 0), t, 0.12);
+}
 export const pause = (p) => { if (ac) p ? ac.suspend() : ac.resume(); };
 function tone(f0, f1, t, g, type = 'sine', at = 0) {
   if (!ac) return; const o = ac.createOscillator(), k = ac.createGain(), s = ac.currentTime + at;
