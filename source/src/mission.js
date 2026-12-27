@@ -14,6 +14,7 @@ import { net, myId, sendCrew } from './net.js';
 import { askCard, dropAsk } from './chat.js';
 import { addDust } from './action.js';
 import { freeSpot, playing as seeking } from './seek.js';
+import { playing as sneaking } from './gremlin.js';
 import * as mischief from './mischief.js';
 import * as audio from './audio.js';
 
@@ -70,8 +71,8 @@ function take(j, quiet) {
 }
 
 // ---------- starting and stopping
-export const active = () => !!g, busy = () => !!g && 'Finish the mission first.';
-const ready = () => { const { S, W } = G; const no = g ? 'You are already on a mission.' : !W.powered ? 'The ship needs power first. Put the three power cells in the reactor.' : S.jump ? 'Wait until the ship has arrived.' : seeking() ? 'Finish hide and seek first.' : ''; if (no) G.toast(no); return !no; };
+export const active = () => !!g, busy = () => (g ? 'Finish the mission first.' : sneaking() ? 'Finish the imposter game first.' : '');
+const ready = () => { const { S, W } = G; const no = g ? 'You are already on a mission.' : !W.powered ? 'The ship needs power first. Put the three power cells in the reactor.' : S.jump ? 'Wait until the ship has arrived.' : seeking() ? 'Finish hide and seek first.' : sneaking() ? 'Finish the imposter game first.' : ''; if (no) G.toast(no); return !no; };
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 export function openMissions() {
   const { el, closePanel, W, S, save } = G; G.panel('Crew missions', (b) => {
@@ -86,7 +87,7 @@ function launch(kind) {
   spare = { kind, round, crew: new Set([me]), t: 0, mine: true }; say(0, round, kind); sfx.horn(); G.toast(`Asking everyone to join ${MISSIONS[kind][0]}.`);
 }
 function begin(kind, round, crew, late) {
-  spare = null; dropAsk('mission'); dropAsk('mission9'); const { S, P } = G; if (S.out) return; build(); const all = plan(kind, round);
+  spare = null; dropAsk('mission'); G.$('task').hidden = true; dropAsk('mission9'); const { S, P } = G; if (S.out) return; build(); const all = plan(kind, round);
   g = { kind, round, crew, t: late ?? -4, hull: FIRM, shield: 0, score: 0, px: 0, py: 0, vx: 0, vy: 0, roll: 0, rollT: 0, side: 1, hits: 0, all, boss: all.find((i) => i.type === 'boss'), dead: new Set(), hp: new Map(all.map((i) => [i.id, i.hp])), jobs: new Map(), shots: new Map(), lo: 0, bolts: [], owe: new Map(), next: 9, snap: 0, robot: 0, mend: 0, charge: 0, felled: 0, pods: 0, fixed: 0, was: S.third };
   const order = [...crew].sort((a, b) => a - b); if (order.length === 1) g.jobs.set(me, undefined); order.forEach((h, i) => { if (h !== me) g.jobs.set(h, [FLY, GUN, FIX, GUN2][i] ?? FIX); }); g.jobs.delete(me);
   P.pitch = 0; G.setBoard(false); G.dance(false); out.visible = true; for (const f of faults) f.on = false; take(late === undefined ? [FLY, GUN, FIX, GUN2][order.indexOf(me)] ?? FIX : hold(FLY) === undefined ? FLY : hold(GUN) === undefined ? GUN : FIX, true);
@@ -144,9 +145,10 @@ function mend(f) {
 }
 function mended(f, name) { if (!f?.on) return; f.on = false; if (name === undefined || name) g.hull = Math.min(FIRM, g.hull + 3); burst(f.x, 1, f.z, '#7dffb0', 20, { speed: 2.5, up: 2.5, size: 0.14 }); if (!name && name !== '') { g.fixed++; sfx.wake(); mischief.count('fixed'); addDust(1); G.toast(['The fire is out! Nice spraying.', 'The lights are back on!', 'The leak is shut.', 'Got it! The gremlin goes into the naughty jar.'][f.kind]); } }
 // three wires to join up, by colour
-function wires(f) {
+const wires = (f) => matchWires(() => { if (g && f.on) { say(7, g.round, faults.indexOf(f)); mended(f); } }, () => burst(f.x, 1.2, f.z, '#ffe06a', 12, { speed: 3 }));
+export function matchWires(done, oops) {
   const C = [['#ff5a6a', 'Red'], ['#4d9bff', 'Blue'], ['#ffd04a', 'Yellow'], ['#5dffa0', 'Green']], mix = (a) => [...a].sort(() => Math.random() - 0.5), use = mix(C).slice(0, 3); let from = null, n = 0;
-  G.panel('Join the wires', (b) => { const { el } = G; b.append(el('p', 'Tap a wire on the left, then the same colour on the right.')); const w = el('div', '', 'wires'), L = mix(use), R = mix(use); for (let i = 0; i < 3; i++) for (const [s, [c, t]] of [[0, L[i]], [1, R[i]]]) { const q = el('button', t); q.style.setProperty('--w', c); q.onclick = () => { if (!s) { from = c; w.querySelectorAll('.sel').forEach((e) => e.classList.remove('sel')); q.classList.add('sel'); sfx.click(); } else if (from === c) { from = null; w.querySelectorAll('button').forEach((e) => { if (e.style.getPropertyValue('--w') === c) { e.disabled = true; e.classList.remove('sel'); } }); sfx.pick(); if (++n === 3) { G.closePanel(); if (g && f.on) { say(7, g.round, faults.indexOf(f)); mended(f); } } } else if (from) { sfx.wrong(); burst(f.x, 1.2, f.z, '#ffe06a', 12, { speed: 3 }); } }; w.append(q); } b.append(w); }); G.$('panel').className = 'seek';
+  G.panel('Join the wires', (b) => { const { el } = G; b.append(el('p', 'Tap a wire on the left, then the same colour on the right.')); const w = el('div', '', 'wires'), L = mix(use), k = 1 + Math.floor(Math.random() * 2), R = L.map((_, i) => L[(i + k) % 3]); for (let i = 0; i < 3; i++) for (const [s, [c, t]] of [[0, L[i]], [1, R[i]]]) { const q = el('button', t); q.style.setProperty('--w', c); q.onclick = () => { if (!s) { from = c; w.querySelectorAll('.sel').forEach((e) => e.classList.remove('sel')); q.classList.add('sel'); sfx.click(); } else if (from === c) { from = null; w.querySelectorAll('button').forEach((e) => { if (e.style.getPropertyValue('--w') === c) { e.disabled = true; e.classList.remove('sel'); } }); sfx.pick(); if (++n === 3) { G.closePanel(); done(); } } else if (from) { sfx.wrong(); oops?.(); } }; w.append(q); } b.append(w); }); G.$('panel').className = 'seek';
 }
 
 // ---------- pictures
@@ -182,7 +184,7 @@ function trimmings() {                                                          
 // ---------- the buttons for the three jobs, and pointers to what matters
 function buttons() { if (!g) return; const j = g.jobs.get(me); [FLY, GUN, FIX].forEach((k, i) => { const e = jobEls[i], who = crewOn().filter((h) => (k === GUN ? [GUN, GUN2].includes(g.jobs.get(h)) : g.jobs.get(h) === k)); const t = who.length ? who.map(nameOf).join(', ') : 'Robot'; if (e.lastChild.textContent !== t) e.lastChild.textContent = t; e.classList.toggle('sel', k === (j === GUN2 ? GUN : j)); }); document.body.classList.toggle('m-fly', j === FLY); jumpName(j === FLY ? 'Roll' : 'Jump'); document.body.classList.toggle('m-gun', j === GUN || j === GUN2); }
 const mv = new THREE.Vector3();
-function marks(list) { list.slice(0, 7).forEach((m, i) => { let e = markEls[i]; if (!e) { e = markEls[i] = G.el('div'); e.append(G.el('i'), G.el('span')); G.$('marks').append(e); } e.hidden = false; e.firstChild.style.background = m.c; if (e.lastChild.textContent !== m.t) e.lastChild.textContent = m.t; mv.set(m.x, m.y, m.z).project(G.cam); let px = mv.x, py = mv.y; if (mv.z > 1) { px = -(Math.sign(px) || 1) * 2; py = -py; } const k = 1 - 90 / innerWidth; px = clamp(px, -k, k); py = clamp(py, -0.55, 0.4); e.style.transform = `translate(${((px + 1) / 2) * innerWidth}px,${((1 - py) / 2) * innerHeight}px) translate(-50%,-50%)`; }); for (let i = Math.min(7, list.length); i < markEls.length; i++) markEls[i].hidden = true; }
+export function marks(list) { list.slice(0, 7).forEach((m, i) => { let e = markEls[i]; if (!e) { e = markEls[i] = G.el('div'); e.append(G.el('i'), G.el('span')); G.$('marks').append(e); } e.hidden = false; e.firstChild.style.background = m.c; if (e.lastChild.textContent !== m.t) e.lastChild.textContent = m.t; mv.set(m.x, m.y, m.z).project(G.cam); let px = mv.x, py = mv.y; if (mv.z > 1) { px = -(Math.sign(px) || 1) * 2; py = -py; } const k = 1 - 90 / innerWidth; px = clamp(px, -k, k); py = clamp(py, -0.55, 0.4); e.style.transform = `translate(${((px + 1) / 2) * innerWidth}px,${((1 - py) / 2) * innerHeight}px) translate(-50%,-50%)`; }); for (let i = Math.min(7, list.length); i < markEls.length; i++) markEls[i].hidden = true; }
 
 export function setupMission(game) {
   G = game; me = num(myId); for (let i = 0; i < 6; i++) { const f = { on: false, kind: 0, x: 0, z: 0 }; faults.push(f); f.thing = G.thing([0, -9, 0], () => [`Spray the fire${f.left < 5 ? ` (${f.left} more)` : ''}`, 'Mend the wires', `Turn the valve${f.left < 3 ? ` (${f.left} more)` : ''}`, 'Catch the gremlin'][f.kind], () => mend(f), { r: 3, when: () => f.on && !!g }); }

@@ -11,7 +11,7 @@ let HERE = () => ({ out: false, loc: 'space' }); export const setHere = (f) => {
 export const nearby = (o) => { const h = HERE(), out = !!(o.flags & 4); return out === !!h.out && (!out || o.loc === h.loc); };
 export const online = () => net.realm >= 0 || !net.mine || net.crew.size > 0;
 
-function label(text, bubble) {
+export function label(text, bubble) {
   const c = document.createElement('canvas'), x = c.getContext('2d'), font = `700 ${bubble ? 44 : 40}px Oxanium, "Avenir Next", "Segoe UI", Roboto, sans-serif`;
   x.font = font; c.width = Math.ceil(x.measureText(text).width) + 48; c.height = 72; x.font = font;
   x.fillStyle = bubble ? '#fff' : '#1d1a3fd8'; x.beginPath(); x.roundRect(0, 0, c.width, 72, bubble ? 24 : 14); x.fill();
@@ -43,7 +43,7 @@ export function tickOthers(dt, out, ground) {
   for (const [id, o] of others) {
     const t = now - (net.crew.get(id)?.direct ? 150 : 330), b = o.buf; if (!b.length) continue; while (b.length > 2 && b[1][0] <= t) b.shift();
     const p = b[0], q = b[1] || p, k = q === p ? 1 : Math.min(1, Math.max(0, (t - p[0]) / (q[0] - p[0] || 1))), px = o.pos.x, pz = o.pos.z;
-    const first = !o.init, L = (i) => p[i] + (q[i] - p[i]) * k; o.init = true; o.flags = q[6] & 4095; o.loc = LOCS[q[6] >> 12] || 'space'; o.av.group.visible = nearby(o); o.pos.set(L(1), L(2), L(3));
+    const first = !o.init, L = (i) => p[i] + (q[i] - p[i]) * k; o.init = true; o.flags = q[6] & 4095; o.loc = LOCS[q[6] >> 12] || 'space'; o.av.group.visible = nearby(o) && !o.gone; o.pos.set(L(1), L(2), L(3));
     const d = Math.atan2(Math.sin(q[4] - p[4]), Math.cos(q[4] - p[4])); o.av.group.rotation.y = p[4] + d * k; o.look = L(5);
     const v = first || dt <= 0 ? 0 : Math.min(8, Math.hypot(o.pos.x - px, o.pos.z - pz) / dt); o.speed += (v - o.speed) * Math.min(1, dt * 10);
     const f = o.flags; o.av.update(dt, o.speed, { air: !!(f & 1), look: o.look, sit: !!(f & 2), board: !!(f & 8), aim: !!(f & 16), dance: !!(f & 32), jet: !!(f & 64), bit: !!(f & 128), flop: !!(f & 256), bonk: !!(f & 512), duck: !!(f & 1024), box: !!(f & 2048) }); if (o.av.group.visible && !(f & 2)) shadow(o.pos.x, f & 1 && ground ? ground(o.pos.x, o.pos.z) : o.pos.y, o.pos.z, 0.6, out ? ground : null); if (o.bubble && (o.bubbleT -= dt) <= 0) { drop(o.bubble); o.bubble = null; }

@@ -18,7 +18,7 @@ function add(name, text, note, cls = '') {
 }
 export function heard(text, name, id) {
   if (!chatOn()) { if (G.save.realmChat === undefined && performance.now() - told > 120000) { told = performance.now(); G.toast(`Players here are typing. ${G.isTouch ? 'Tap Chat' : 'Press T'} if you want to join in.`); } return; }
-  if (net.realm >= 0 && tooPrivate(text)) return; text = starOut(text); add(name, text); if (id) say(id, text); sfx.beep(); }
+  if (net.realm >= 0 && tooPrivate(text)) return; text = starOut(text); add(name, text); ear?.(name, text); if (id) say(id, text); sfx.beep(); }
 export function heardFriend(text, f) { text = starOut(text); add(f.name, text, '(friend)', 'dm'); sfx.beep(); if (!to && !net.crew.size) to = f.code; }
 
 function targets() {
@@ -37,6 +37,9 @@ export function openChat() {
   S.mode = 'chat'; for (const k in G.keys) G.keys[k] = false; G.stick.x = G.stick.y = 0; document.exitPointerLock?.(); $('chat').classList.add('open'); $('chatform').hidden = false; $('chatin').value = ''; $('chatin').focus(); $('chatlog').scrollTop = 1e6; $('chatin').placeholder = net.realm >= 0 ? 'Everyone here can read this' : 'Say something'; G.hud();
 }
 export function closeChat(play = true) { const { S, $ } = G; if (S.mode !== 'chat') return; $('chat').classList.remove('open'); $('chatform').hidden = true; $('chatin').blur(); $('chatlog').scrollTop = 1e6; if (play) G.play(); }
+// for the meetings in imposter mode, which have their own place to type
+let ear = null; export const onHeard = (f) => { ear = f; };
+export function sayText(raw) { const text = starOut(raw.replace(/\s+/g, ' ').trim().slice(0, LONG)), t = performance.now(); if (!text || !net.crew.size || t - sentT < 1200) return ''; const why = net.realm >= 0 && tooPrivate(text); if (why) { G.toast(WHY_NOT[why]); return ''; } sentT = t; sendCrew({ t: 'say', s: text }); return text; }
 function send() {
   const text = starOut(G.$('chatin').value.replace(/\s+/g, ' ').trim().slice(0, LONG)); if (!text) return closeChat(); const t = performance.now(); if (t - sentT < (net.realm >= 0 && !to ? 1500 : 600)) return; const why = net.realm >= 0 && !to && tooPrivate(text); if (why) return G.toast(WHY_NOT[why]); sentT = t;
   if (to) { const f = net.friends.find((q) => q.code === to); if (!f?.online) { targets(); return G.toast('They just went offline.'); } sendMe({ t: 'say', code: to, s: text }); add('You', text, `to ${f.name}`, 'dm'); } else { if (!net.crew.size) return G.toast('Nobody else is on board now.'); sendCrew({ t: 'say', s: text }); add('You', text); }

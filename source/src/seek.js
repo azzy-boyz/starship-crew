@@ -2,6 +2,7 @@
 // else hides. Ducking and keeping still puts a cardboard box over you, and lockers can be hidden in too.
 import * as THREE from 'three';
 import { busy as onMission } from './mission.js';
+import { hides, botDoor } from './gremlin.js';
 import { Lit } from './detail.js';
 import { burst, confetti, polish, shadow } from './fx.js';
 import { others } from './crew.js';
@@ -18,13 +19,15 @@ let me = 0, tipT = 0;
 let G, g = null, grid = null, bots = [], scout = null, still = 0, boxes = [], pool = [], peek = [], dark = 0;
 
 // ---------- where you can walk
-const cell = (x, z) => Math.floor((x - X0) / CELL) + Math.floor((z - Z0) / CELL) * NX, spot = (k) => [X0 + ((k % NX) + 0.5) * CELL, Z0 + (Math.floor(k / NX) + 0.5) * CELL];
+const cell = (x, z) => Math.floor((x - X0) / CELL) + Math.floor((z - Z0) / CELL) * NX;
+export const spot = (k) => [X0 + ((k % NX) + 0.5) * CELL, Z0 + (Math.floor(k / NX) + 0.5) * CELL];
 function chart() {
   grid = new Uint8Array(NX * NZ); const doors = new Set(G.doors.map((d) => d.col)); for (const id in G.rooms) { if (id === 'den') continue; const r = G.rooms[id]; for (let k = cell(r.x0 + 0.1, r.z0 + 0.1), n = 0; n < Math.round((r.z1 - r.z0) / CELL); n++, k += NX) grid.fill(1, k, k + Math.round((r.x1 - r.x0) / CELL)); }
   const was = [...doors].map((c) => c.on); for (const c of doors) c.on = false; for (let k = 0; k < grid.length; k++) if (grid[k]) { const [x, z] = spot(k); if (G.hits(x, 0, z, 1.7)) grid[k] = 0; } [...doors].forEach((c, i) => { c.on = was[i]; });
   // keep only what can be reached from the corridor
   const seen = new Uint8Array(NX * NZ), q = [near(0, 0)]; seen[q[0]] = 1; for (let h = 0; h < q.length; h++) for (const d of [1, -1, NX, -NX]) { const k = q[h] + d; if (grid[k] && !seen[k]) { seen[k] = 1; q.push(k); } } grid = seen;
 }
+export const nearCell = (x, z) => { if (!grid) chart(); return near(x, z); }, open = (x, z) => { if (!grid) chart(); return !!grid[cell(x, z)]; };
 function near(x, z) { const k = cell(x, z); if (grid[k]) return k; for (let r = 1; r < 8; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const n = k + i + j * NX; if (Math.max(Math.abs(i), Math.abs(j)) === r && grid[n]) return n; } return k; }
 export function path(ax, az, bx, bz) {
   const a = near(ax, az), b = near(bx, bz), from = new Int32Array(NX * NZ).fill(-1), q = [b]; from[b] = b; for (let h = 0; h < q.length && from[a] < 0; h++) for (const d of [1, -1, NX, -NX, NX + 1, NX - 1, -NX + 1, -NX - 1]) { const k = q[h] + d; if (!grid[k] || from[k] >= 0 || (Math.abs(d) !== 1 && Math.abs(d) !== NX && (!grid[q[h] + (d > 0 ? NX : -NX)] || !grid[k + (d > 0 ? -NX : NX)]))) continue; from[k] = q[h]; q.push(k); }
@@ -131,6 +134,6 @@ function tickScout(dt, T) {
 }
 function lose() { const t = g.t; sfx.wrong(); G.S.shake = 0.4; const dust = Math.floor(t / 15); if (dust) addDust(dust); if (G.S.seat?.locker) { G.P.pos.copy(G.S.seat.stand); G.S.seat = null; } stop(`Scout found you after ${left(t)}.${dust ? ` You won ${dust} stardust for trying.` : ' Try ducking behind something.'}`); burst(G.P.pos.x, 1.4, G.P.pos.z, '#ffe06a', 16, { speed: 3 }); }
 // while a round is on, the map does not give anyone away
-export const secret = (id) => g?.mode === 'crew' && !!others.get(id)?.hidden;
-export const doorNear = (d) => !!scout && Math.hypot(scout.o.position.x - d.x, scout.o.position.z - d.z) < 1.7;
+export const secret = (id) => hides() || g?.mode === 'crew' && !!others.get(id)?.hidden;
+export const doorNear = (d) => botDoor(d) || !!scout && Math.hypot(scout.o.position.x - d.x, scout.o.position.z - d.z) < 1.7;
 export const debug = () => ({ g, bots, scout, grid, path, hidingPlaces, near, spot, hear, NX, num });
