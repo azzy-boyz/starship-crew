@@ -103,7 +103,7 @@ export function tickSeek(dt, T) {
   const { S, P } = G; const alive = !S.out && S.room;
   for (const q of boxes) { q.up = Math.max(0, q.up - dt * 0.6); const k = Math.sin(Math.min(1, q.up * 1.3) * Math.PI / 2); q.b.position.y = k * 0.5; q.b.rotation.x = k * 0.5; }
   // the box over you: duck, keep still
-  const round = g && g.hide && g.mode !== 'wait'; still = P.duck && P.speed < 0.2 && !S.seat ? still + dt : 0; const box = !S.out && P.duck && still > (round ? 0.9 : 2.5) && !(g?.seek); if (box !== !!P.boxed) { P.boxed = box; sfx.pfft(); if (box && !G.save.tips.box) { G.save.tips.box = 1; G.toast('You are now a cardboard box. Nobody will ever know.'); } }
+  const round = g && g.hide && g.mode !== 'wait'; still = P.duck && P.speed < 0.2 && !S.seat ? still + dt : 0; const box = !S.out && !!P.duck && still > (round ? 0.9 : 2.5) && !(g?.seek); if (box !== !!P.boxed) { P.boxed = box; sfx.pfft(); if (box && !G.save.tips.box) { G.save.tips.box = 1; G.toast('You are now a cardboard box. Nobody will ever know.'); } }
   G.$('slats').hidden = !S.seat?.locker;
   let i = 0; for (const [id, o] of others) { const hid = g?.mode === 'crew' && g.players.has(num(id)) && !g.seekers.has(num(id)); o.hidden = hid && g.t > -HIDE; o.tag.visible = !(o.hidden || (o.flags & 2048)); if (!S.out && !(o.flags & 4) && o.flags & 2048 && i < 8) { pool[i].id = id; pool[i++].t.p.set(o.pos.x, 0.6, o.pos.z); } } for (; i < 8; i++) pool[i].id = '';
   if (!S.out && S.mode === 'play' && !onMission() && !G.save.tips.decks && G.W.powered && (tipT += dt) > 5) { G.save.tips.decks = 1; G.store(); G.toast(`The ship has new rooms to explore, and hide and seek! ${G.isTouch ? 'Tap Map' : 'Press M for the map'} to find them.`); }

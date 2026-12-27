@@ -66,3 +66,5 @@ export const sfx = {
   beep: () => [880, 1320, 990].forEach((f, i) => tone(f, f * 1.1, 0.09, 0.05, 'square', i * 0.1)),
   odd: () => [196, 185, 233, 175].forEach((f, i) => tone(f, f * 0.98, 0.9, 0.09, 'sine', i * 0.32)),
 };
+// the same sound cannot start again within a twentieth of a second, so nothing can ever buzz
+for (const k in sfx) { const f = sfx[k]; let last = -1; sfx[k] = (...a) => { const t = performance.now(); if (t - last < 50) return; last = t; f(...a); }; }

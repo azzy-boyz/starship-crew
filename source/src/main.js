@@ -162,7 +162,7 @@ let botHop = 0, lineN = 0; const pickLine = (a) => a[lineN++ % a.length];
 
 // ---------- game state
 const S = { mode: 'load', shake: 0, cells: 0, third: false, seat: null, lock: 'in', lockT: 0, room: '', prog: 0 };
-const P = { pos: new THREE.Vector3(-7.2, 0, -11.9), vel: new THREE.Vector3(), yaw: -1.9, pitch: 0, ground: true, speed: 0, face: -1.9, board: false, fly: null, boost: 0, stun: 0, floor: 0 };
+const P = { pos: new THREE.Vector3(-7.2, 0, -11.9), vel: new THREE.Vector3(), yaw: -1.9, pitch: 0, ground: true, speed: 0, face: -1.9, board: false, duck: false, boxed: false, fly: null, boost: 0, stun: 0, floor: 0 };
 const keys = {}, stick = { x: 0, y: 0 };
 
 function objective() {

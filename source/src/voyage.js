@@ -49,7 +49,7 @@ function build(loc) {
 export function place(menu) {
   const at = !menu && G.W.loc !== 'space' && !G.S.jump?.go; if (at) build(G.W.loc); const j = !menu && G.S.jump?.go;
   if (V) V.group.visible = at; if (at) Q[G.W.loc].enter?.(); G.space.visible = G.stars.visible = !at && !j; warp.visible = !!j; G.scene.fog = at ? V.fogO : null; G.scene.background = j ? END : at ? null : G.sky;
-  if (V && at) shade(V.group); G.inside.visible = !menu && !G.S.out; G.hull.visible = !!(menu || G.S.out); G.people.visible = !menu; audio.wild(at && G.S.out ? G.W.loc : ''); audio.engine(!G.W.powered ? 0.1 : G.S.out ? 0.03 : 0.42);
+  if (V && at) shade(V.group); G.inside.visible = !menu && !G.S.out; G.hull.visible = !!(menu || G.S.out); G.people.visible = !menu; audio.wild(at && G.S.out ? G.W.loc : ''); audio.engine(!G.W.powered ? 0.1 : G.S.out ? 0.03 : 0.2);
 }
 const blink = () => { const f = G.$('fade'); f.style.transition = 'none'; f.classList.add('on'); void f.offsetWidth; f.style.transition = ''; setTimeout(() => f.classList.remove('on'), 120); };
 export function goOut(quiet) { const { S, P } = G; build(G.W.loc); P.fly = null; P.flop = null; clearShots(); S.out = true; S.seat = null; const a = Math.random() * 1.6 - 0.8; P.pos.set(LIFT[0] + 3.2 * Math.cos(a), GROUND, 3.2 * Math.sin(a)); P.vel.set(0, 0, 0); P.yaw = P.face = -Math.PI / 2; P.pitch = 0; zoneName = ''; safe.copy(P.pos); if (!quiet) { blink(); sfx.air(); } place(); G.objective(); }
