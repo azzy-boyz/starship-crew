@@ -14,6 +14,8 @@ A gold marker shows the way, and **J** opens the list of quests.
 
 Out in open space the ship goes on **crew missions**. One person flies, others fire the turrets, and the rest run around on board putting out fires, joining wires and catching gremlins. Robots do any job nobody has taken, so it works alone too. There are four missions: an asteroid belt, a rescue in a minefield, a pirate ambush and an endless run. Start one from the map, the pause menu or the orange sign in the Main Corridor.
 
+**Team battles** are three against three in the Splat Stadium, a floating arena high above Wobbleton. Capture the flag, play paintball, or paint more of the floor than the other team. Robots fill any empty places, and friends can join while a battle is on.
+
 **Imposter** is for one to eight players. One of the crew is a gremlin in disguise, who shuts people in cardboard boxes and breaks things. Everyone else does small jobs around the ship, talks it over in meetings and votes. Robots join in until there are seven, so you can also play alone, on either side.
 
 The ship itself has nineteen rooms and halls to explore, with a garden, a games room, a cinema, a low gravity gym, a hangar and a few things nobody has told the captain about. Play **hide and seek** on board: alone against robots, or with everyone on your ship or in your realm. Start it from the yellow sign in the Main Corridor, or from the map.

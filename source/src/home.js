@@ -6,6 +6,8 @@ import { signTexture } from './screens.js';
 import { burst, confetti } from './fx.js';
 import { wear } from './gear.js';
 import { setupGames } from './games.js';
+import { makeArena, AY } from './arena.js';
+import { stageThings } from './battle.js';
 import * as mischief from './mischief.js';
 import * as audio from './audio.js';
 const { sfx } = audio;
@@ -53,6 +55,7 @@ export function makeHome(low) {
   const sign = (t, c, x, y, z, yaw, w = 5) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.158), new THREE.MeshBasicMaterial({ map: signTexture(t, c), side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = yaw; group.add(m); return m; };
   const board = (t, c, x, z, yaw, w = 5) => { const y = land(x, z), s = Math.sin(yaw), k = Math.cos(yaw); for (const q of [-1, 1]) { const px = x + k * q * w * 0.46, pz = z - s * q * w * 0.46; bag(paint(cyl(0.1, 0.12, 3.6, 7), '#f3f1ee', 1, [px, y + 1.7, pz])); solid(px, y, pz, 0.3, 3.4, 0.3); } sign(t, c, x + s * 0.02, y + 3.3, z + k * 0.02, yaw, w); sign(t, c, x - s * 0.02, y + 3.3, z - k * 0.02, yaw + Math.PI, w); };
 
+  base.arena = makeArena(L, low); { const y = land(62, -13); bag(paint(cyl(1.7, 1.9, 0.3, 24), '#5a46c9', 1, [62, y + 0.3, -13])); shine.push(paint(new THREE.TorusGeometry(1.4, 0.09, 8, 32).rotateX(1.57), '#ff8a2a', 1.4, [62, y + 0.5, -13])); const m = L.beam(62, y + 0.4, -13, '#ffb06a', 1.3, 44); m.material.opacity = 0.3; const o = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.73), new THREE.MeshBasicMaterial({ map: signTexture('Splat Stadium', '#ff8a2a'), side: THREE.DoubleSide })); o.position.set(62, y + 3.5, -13); o.rotation.y = -Math.PI / 2; group.add(o); }
   // the square: fountain, statue, shop, stage, café
   const sq = GROUND + 0.4, [qx, qz] = SQUARE; bag(paint(cyl(21, 21.4, 0.24, 40), '#e8d8b8', 1, [qx, sq + 0.0, qz])); for (let i = 0; i < 22; i++) { const a = i * 0.2856; bag(paint(cyl(0.9, 0.9, 0.05, 8), i % 2 ? '#ff9a7a' : '#8fd0ff', 1, [qx + Math.cos(a) * 18.4, sq + 0.12, qz + Math.sin(a) * 18.4])); } solid(qx, sq - 1, qz, 29, 1.1, 29);
   const FX = 72, fy = sq + 0.1; bag(paint(cyl(3.1, 3.3, 0.7, 20), '#f0ece4', 1, [FX, fy + 0.3, 0])); shine.push(paint(cyl(2.7, 2.7, 0.06, 20), '#6fd8ff', 1.1, [FX, fy + 0.62, 0])); bag(paint(cyl(0.5, 0.8, 1.5, 10), '#f0ece4', 1, [FX, fy + 1.1, 0])); bag(paint(cyl(1.3, 0.5, 0.3, 14), '#f0ece4', 1, [FX, fy + 1.9, 0])); solid(FX, fy, 0, 4.6, 0.66, 4.6); L.bouncer(FX, 0, 14, null, fy + 1.0);
@@ -96,7 +99,7 @@ export function makeHome(low) {
     keep: [...FLAT.map((f) => [f[0], f[1], f[2] + 2]), [...SKATE, 34], [...LAKE, 41], [...MILL, 13], ...Array.from({ length: 9 }, (_, i) => [66 + i * 18, STRIP[2], 15])],
     sites: [['Wobble Square', ...SQUARE, 25], ['Duck Lake', ...LAKE, 40], ['Skate Bowl', ...SKATE, 33], ['Windmill Hill', ...MILL, 14], ['Crater Golf', ...GOLF, 26], ['Flop Strip', 74, STRIP[2], 16]],
     PLACES: { SQUARE, SMASH, BOWL, BOP, DUCKS, SKATE, GOLF, TRAMP, STRIP, COTTAGE, MILL, WOOD }, light: { sky: '#dff0ff', floor: '#6a8a5a', i: 1.55, sun: '#fff0cc', si: 1.75, at: [-40, 80, -35] }, eggAt,
-    region: (x, z) => { for (const [n, p, r] of [['Wobble Square', SQUARE, 24], ['Smash Yard', SMASH, 18], ['Star Bowling', BOWL, 16], ['Critter Bop', BOP, 11], ['Duck Gallery', DUCKS, 13], ['Skate Bowl', SKATE, 32], ['Duck Lake', LAKE, 41], ['Crater Golf', GOLF, 24], ['Star Bounce', TRAMP, 14], ['Your cottage', COTTAGE, 9], ['Windmill Hill', MILL, 22], ['The Quiet Wood', WOOD, 18]]) if (far(x, z, p) < r) return n; return strip(x, z) < 12 && x > 56 ? 'Flop Strip' : Math.hypot(x, z) < 42 ? 'Landing Site' : 'Wobbleton'; },
+    region: (x, z, h) => { if (h > AY - 12) return 'Splat Stadium'; for (const [n, p, r] of [['Wobble Square', SQUARE, 24], ['Smash Yard', SMASH, 18], ['Star Bowling', BOWL, 16], ['Critter Bop', BOP, 11], ['Duck Gallery', DUCKS, 13], ['Skate Bowl', SKATE, 32], ['Duck Lake', LAKE, 41], ['Crater Golf', GOLF, 24], ['Star Bounce', TRAMP, 14], ['Your cottage', COTTAGE, 9], ['Windmill Hill', MILL, 22], ['The Quiet Wood', WOOD, 18]]) if (far(x, z, p) < r) return n; return strip(x, z) < 12 && x > 56 ? 'Flop Strip' : Math.hypot(x, z) < 42 ? 'Landing Site' : 'Wobbleton'; },
     leave: () => games?.stop(),
     update(dt, T, has, eye, outside, zoom, P) {
       base.tickBase(dt, T, 0, eye, outside, zoom, base.folk || [], P); base.sea.material.uniforms.t.value = T; sails.rotation.x = T * 0.5; shows.forEach((m, i) => { m.rotation.y = T * 0.6 + i; }); const found = G?.save.eggs || {}; for (const e of eggAt) { e.m.visible = !found[e.i]; e.m.rotation.y = T * 1.6; e.m.position.y = e.y + Math.sin(T * 2 + e.i) * 0.08; } shelf.forEach((m, i) => { m.visible = !!found[i]; });
@@ -130,7 +133,7 @@ export function makeHome(low) {
       // ---- loose things all over town
       const S2 = stuff; for (const [a, b] of [[73, -13], [80, -15.5], [86, -13]]) { for (let i = 0; i < 3; i++) S2.put('chair', a + Math.cos(i * 2.1) * 1.55, b + Math.sin(i * 2.1) * 1.55, { y: fy, yaw: -i * 2.1 - 1.57 + Math.PI }); S2.put('melon', a, b, { y: fy + 1 }); } for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.4; S2.put('pot', qx + Math.cos(a) * 16.6, qz + Math.sin(a) * 13, { y: fy }); } for (const [a, b] of [[64, -8], [60.4, -7.4], [90, 9], [91, -8]]) S2.put('gnome', a, b, { y: a > 57 ? fy : undefined }); S2.pile(['crate', 'crate', 'barrel'], 104, 9, 3, { yaw: 0.3 }); S2.put('fizz', 107.5, 10); S2.put('beach', 68, 10, { y: fy }); S2.put('jelly', 84, 7, { y: fy }); S2.put('jelly', 122.5, 92); for (const [a, b] of [[30, 6], [32, 7.5], [33.4, 5.2]]) S2.put('crate', a, b); S2.put('gnome', 34, -5); S2.put('fizz', 38, -8); S2.put('beach', 29, -9);
       for (let i = 0; i < 6; i++) S2.put('duck', LAKE[0] - 26 + i * 6.5, LAKE[1] - 30 + (i % 2) * 5, { y: WATER - 0.3 }); for (let i = 0; i < 4; i++) S2.put('beach', 116 + i * 5, 98 + i * 3.4); for (let i = 0; i < 5; i++) S2.put('gnome', cx - 8 + i * 0.5, cz + 6 + Math.sin(i * 2) * 1.6); S2.put('pot', cx - 6, cz - 3); S2.put('pot', cx - 6, cz + 3); S2.pile(['barrel'], mx - 7, mz + 7, 3); S2.put('fizz', mx - 5.4, mz + 4.6); for (let i = 0; i < 12; i++) S2.put(['cone', 'crate', 'jelly', 'cone', 'fizz', 'beach'][i % 6], 104 + i * 9, STRIP[2] + (i % 2 ? 4.5 : -4) + Math.sin(i * 3) * 1.5); for (let i = 0; i < 6; i++) S2.put('cone', SKATE[0] + Math.cos(i * 1.047) * 12, SKATE[1] + Math.sin(i * 1.047) * 12);
-      games = V.games = setupGames(G, T, V, { L, land, height, prop, solid, group, toy, WATER, sign, bag: null }); V.play = (dt) => games.tick(dt);
+      stageThings(T, V); games = V.games = setupGames(G, T, V, { L, land, height, prop, solid, group, toy, WATER, sign, bag: null }); V.play = (dt) => games.tick(dt);
     },
   });
   const pxOf = 0; void pxOf; return base;

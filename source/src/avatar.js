@@ -53,7 +53,7 @@ export function makeAvatar(look = 0) {
   const to = (o, v, mix, ax = 'x') => { o.rotation[ax] += (v - o.rotation[ax]) * mix; };
   if (typeof look !== 'string') setSuit(look);
   return {
-    group: g, zap, wave: () => { waveT = 2.2; }, setSuit, setBoard: (i) => board.userData.kind(i), setGun: (i, l) => { zap.userData.kind(i); if (l !== undefined) zap.userData.level(l); },
+    group: g, zap, tint: (c) => { setSuit(0); suit.color.set(c); board.userData.paint.color.set(c); white.color.set(c).lerp(new THREE.Color('#ffffff'), 0.55); }, wave: () => { waveT = 2.2; }, setSuit, setBoard: (i) => board.userData.kind(i), setGun: (i, l) => { zap.userData.kind(i); if (l !== undefined) zap.userData.level(l); },
     // o: board, aim, dance, jet, look (pitch), sit, air, bit, flop (limp and tumbling), bonk (helmet first)
     update(dt, speed, o = {}) {
       T += dt; const { air, look = 0, sit, board: ride, aim: aims, dance, jet, flop, bonk, duck } = o, aim = aims && !flop && !bonk, run = Math.max(0, Math.min(1, (speed - 4.6) / 2.6)), k = Math.min(1, speed / 3), mix = 1 - Math.exp(-dt * 13), slow = 1 - Math.exp(-dt * 7);

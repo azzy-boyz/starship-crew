@@ -214,7 +214,7 @@ export function sendCrew(o) {
     const t = Date.now(); if (any && t - far > 190) { far = t; const both = upMask() & need; room({ k: 'p', p: o }, both ? 31 - Math.clz32(both & -both) : undefined); } return;
   }
   if (o.t === 'act') {                                // zaps and moving foes can be missed, so they take the quickest single road
-    if (!net.crew.size) return; if (o.a[0] > 2 && o.a[0] !== 12) return shout({ k: 'act', a: o.a }); let need = -1, any = false; const m = tick(), s = JSON.stringify({ f: id, m, k: 'act', a: o.a }); for (const p of net.crew.values()) if (p.direct) { try { if (p.dc.bufferedAmount < 20000) p.dc.send(s); } catch { /* next one */ } } else { any = true; need &= p.b; }
+    if (!net.crew.size) return; if (o.a[0] > 2 && o.a[0] !== 12 && o.a[0] !== 15) return shout({ k: 'act', a: o.a }); let need = -1, any = false; const m = tick(), s = JSON.stringify({ f: id, m, k: 'act', a: o.a }); for (const p of net.crew.values()) if (p.direct) { try { if (p.dc.bufferedAmount < 20000) p.dc.send(s); } catch { /* next one */ } } else { any = true; need &= p.b; }
     if (any) { const both = upMask() & need; room({ k: 'act', a: o.a, m }, both ? 31 - Math.clz32(both & -both) : undefined); } return;
   }
   if (o.t === 'befriend') return askFriend(net.crew.get(o.id)); if (o.t === 'say') { return shout({ k: 'say', s: cleanText(o.s) }); }
