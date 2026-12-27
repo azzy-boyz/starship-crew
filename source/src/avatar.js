@@ -30,6 +30,9 @@ export function makeBit() {
   return g;
 }
 
+// Poses for photos. l: legs (forward, sideways, knees), a: arms (forward, sideways, elbows, elbows sideways). Left, then right
+const POSE = [null, { l: [0, 0, -0.5, 0.5, 0, 0], a: [0, 0, -2.25, 2.25, 0, 0, 0, 0], y: -0.08 }, { l: [0, 0, -0.22, 0.22, 0, 0], a: [0, 2.95, -0.85, 0.15, 0, 0, 1.45, 0], c: 0.12 }, { l: [0, 0, -0.2, 0.2, 0, 0], a: [0, 0, -1.5, 1.5, 0, 0, -1.75, 1.75], c: -0.1 }, { l: [0.1, -0.1, -0.2, 0.2, -0.1, -0.1], a: [1.75, 0.2, 0.75, 2.05, 1.1, 0, 0, 0], h: 0.55, c: 0.15 }, { l: [0.05, -0.05, -0.08, 0.08, 0, 0], a: [0.75, 0.95, 0.35, -0.3, 1.2, 1.95, 0, 0], h: -0.18 },
+  { l: [-0.12, -0.3, 0, 0, -0.15, -0.5], a: [0.1, 2.95, -0.2, 0, 0, 0, 0, 0], up: 0.75, lean: -1.2 }, { l: [0.35, -0.3, 0, 0, -0.1, -0.2], a: [1.55, 1.4, 0, 0, 0.05, 0.25, 0, 0], h: 0.4, w: 0.04 }, { l: [0.05, 0.9, 0, 0.55, 0, -1.7], a: [0, 0, -2.65, 2.65, 0, 0, 0.75, -0.75], y: 0.05 }, { l: [1.5, 1.45, -0.12, 0.12, -0.1, -0.25], a: [-0.6, -0.6, -0.3, 0.3, 0, 0, 0, 0], y: -0.66 }, { l: [0, 0, -0.1, 0.1, 0, 0], a: [0, 0, -0.15, 2.45, 0, 0, 0, 0.35], w: 0.28, h: 0.12 }];
 export function makeAvatar(look = 0) {
   const color = typeof look === 'string' ? look : SUITS[look].c;
   const g = new THREE.Group(), M = (c) => polish(new Lit({ color: c }), { k: 0.55 });
@@ -46,23 +49,25 @@ export function makeAvatar(look = 0) {
   const aL = limb(chest, -0.34, 0.46, 0.27, 0.16), aR = limb(chest, 0.34, 0.46, 0.27, 0.16), lL = limb(body, -0.135, 0.76, 0.35, 0.2), lR = limb(body, 0.135, 0.76, 0.35, 0.2);
   for (const a of [aL, aR]) put(a.low, once('hand', () => new THREE.SphereGeometry(0.088, 12, 9)), dark, 0, -0.3, 0); for (const l of [lL, lR]) put(l.low, rb(0.2, 0.13, 0.32, 0.05), dark, 0, -0.35, -0.045);
   const zap = makeZapper(); zap.position.set(0, -0.36, -0.02); zap.rotation.x = -Math.PI / 2; zap.visible = false; aR.low.add(zap); const board = makeBoard(color); board.visible = false; board.position.y = 0.16; tilt.add(board);
-  let ph = 0, waveT = 0, bit = null, box = null, T = Math.random() * 9, air0 = false, squash = 0, yaw0 = null, leanZ = 0;
+  let posed = 0, ph = 0, waveT = 0, bit = null, box = null, T = Math.random() * 9, air0 = false, squash = 0, yaw0 = null, leanZ = 0;
   // put on a suit: its colours, and whatever sits on the helmet and the back
   let on = 0, gear = [], hue = new THREE.Color(), flopA = 0, flopY = 0, bonkT = 0; const mats = [suit, white, dark, visor];
   const setSuit = (i) => { on = i; const s = SUITS[i]; suit.color.set(s.c); board.userData.paint.color.set(s.c); white.color.set(s.w || '#f3f1ee'); dark.color.set(s.d || '#34315a'); visor.color.set(s.v || '#1d3f78'); visor.emissive.set(s.v ? s.v : '#0d2348').multiplyScalar(s.v ? 0.45 : 1); light.color.set(s.glow || '#8fe3ff').multiplyScalar(1.5); for (const m of mats) { m.transparent = !!s.see; m.opacity = s.see || 1; } for (const o of gear) o.removeFromParent(); gear = [['head', head], ['back', chest]].map(([k, p]) => { const o = wear(k, i); if (o) p.add(o); return o; }).filter(Boolean); };
   const to = (o, v, mix, ax = 'x') => { o.rotation[ax] += (v - o.rotation[ax]) * mix; };
   if (typeof look !== 'string') setSuit(look);
   return {
-    group: g, zap, tint: (c) => { setSuit(0); suit.color.set(c); board.userData.paint.color.set(c); white.color.set(c).lerp(new THREE.Color('#ffffff'), 0.55); }, wave: () => { waveT = 2.2; }, setSuit, setBoard: (i) => board.userData.kind(i), setGun: (i, l) => { zap.userData.kind(i); if (l !== undefined) zap.userData.level(l); },
+    group: g, head, zap, tint: (c) => { setSuit(0); suit.color.set(c); board.userData.paint.color.set(c); white.color.set(c).lerp(new THREE.Color('#ffffff'), 0.55); }, wave: () => { waveT = 2.2; }, setSuit, setBoard: (i) => board.userData.kind(i), setGun: (i, l) => { zap.userData.kind(i); if (l !== undefined) zap.userData.level(l); },
     // o: board, aim, dance, jet, look (pitch), sit, air, bit, flop (limp and tumbling), bonk (helmet first)
     update(dt, speed, o = {}) {
-      T += dt; const { air, look = 0, sit, board: ride, aim: aims, dance, jet, flop, bonk, duck } = o, aim = aims && !flop && !bonk, run = Math.max(0, Math.min(1, (speed - 4.6) / 2.6)), k = Math.min(1, speed / 3), mix = 1 - Math.exp(-dt * 13), slow = 1 - Math.exp(-dt * 7);
+      T += dt; const { air, look = 0, sit, board: ride, aim: aims, dance, jet, flop, bonk, duck } = o, aim = aims && !flop && !bonk && !o.pose, run = Math.max(0, Math.min(1, (speed - 4.6) / 2.6)), k = Math.min(1, speed / 3), mix = 1 - Math.exp(-dt * 13), slow = 1 - Math.exp(-dt * 7);
       ph += dt * (4.6 + speed * 1.15) * (speed > 0.2 ? 1 : 0); const S = Math.sin(ph), C = Math.cos(ph), still = 1 - k;
       if (air0 && !air) squash = 1; air0 = air; squash = Math.max(0, squash - dt * 4.5); const turn = yaw0 === null ? 0 : Math.atan2(Math.sin(g.rotation.y - yaw0), Math.cos(g.rotation.y - yaw0)) / Math.max(dt, 0.001); yaw0 = g.rotation.y; leanZ += (Math.max(-0.4, Math.min(0.4, turn * 0.05 * k * (ride ? 2 : 1))) - leanZ) * slow;
-      if (lL.top.rotation.z && !(ride && board.userData.pet)) lL.top.rotation.z = lR.top.rotation.z = 0;
+      if (posed && !o.pose) { posed = 0; for (const l of [aL.low, aR.low, lL.top, lR.top, aL.top, aR.top]) l.rotation.z = 0; }
+      if (lL.top.rotation.z && !o.pose && !(ride && board.userData.pet)) lL.top.rotation.z = lR.top.rotation.z = 0;
       zap.visible = !!aim && !sit; board.visible = !!ride && !sit; flames.forEach((f, i) => { f.visible = !!jet; f.scale.y = 0.7 + Math.sin(T * 40 + i * 2) * 0.3; });
       let y = 0, lean = 0, cy = 0, cz = 0, hz = 0;
       if (flop) { const w = 0.35 + Math.min(1.2, speed * 0.12), f = (k) => Math.sin(T * (7 + k * 1.7) + k * 2) * w; to(aL.top, 1.4 + f(1), mix); to(aR.top, 1.2 + f(2), mix); to(aL.low, 0.4 + f(3) * 0.5, mix); to(aR.low, 0.4 + f(4) * 0.5, mix); to(aL.top, -0.9 + f(2) * 0.5, mix, 'z'); to(aR.top, 0.9 + f(5) * 0.5, mix, 'z'); to(lL.top, 0.2 + f(3), mix); to(lR.top, 0.1 + f(1), mix); to(lL.low, -0.6 + f(5) * 0.4, mix); to(lR.low, -0.5 + f(2) * 0.4, mix); hz = f(4) * 0.5; }
+      else if (o.pose && POSE[o.pose]) { const p = POSE[o.pose], [a, b, c, d, e, f] = p.l, [q, r, u, z, h, i, j, n] = p.a, w = p.w ? Math.sin(T * 9) * p.w : 0; posed = 1; to(lL.top, a, mix); to(lR.top, b, mix); to(lL.top, c, mix, 'z'); to(lR.top, d, mix, 'z'); to(lL.low, e, mix); to(lR.low, f, mix); to(aL.top, q, mix); to(aR.top, r, mix); to(aL.top, u, mix, 'z'); to(aR.top, z + w, mix, 'z'); to(aL.low, h, mix); to(aR.low, i, mix); to(aL.low, j, mix, 'z'); to(aR.low, n, mix, 'z'); y = p.y || 0; lean = p.lean || 0; hz = p.h || 0; cy = p.c || 0; }
       else if (sit) { for (const l of [lL, lR]) { to(l.top, 1.5, mix); to(l.low, -1.5, mix); } for (const a of [aL, aR]) { to(a.top, 0.5, mix); to(a.low, 0.5, mix); to(a.top, 0, mix, 'z'); } y = -0.3; }
       else if (duck && !ride) { const s = S * 0.35 * k; to(lL.top, 1.75 + s, mix); to(lR.top, 1.75 - s, mix); to(lL.low, -2.3, mix); to(lR.low, -2.3, mix); to(aL.top, 1.1, mix); to(aR.top, 1.1, mix); to(aL.low, 1.2, mix); to(aR.low, 1.2, mix); to(aL.top, 0.25, mix, 'z'); to(aR.top, -0.25, mix, 'z'); y = -0.47; lean = -0.25; }
       else if (dance) { const b = T * 7.4, s1 = Math.sin(b / 2), m = Math.floor(T / 3.4) % 3; y = Math.abs(Math.sin(b / 2)) * 0.09 - 0.04; cy = s1 * 0.35; cz = s1 * 0.12; hz = -s1 * 0.2;
@@ -79,7 +84,7 @@ export function makeAvatar(look = 0) {
       if (waveT > 0) { waveT -= dt; aR.top.rotation.x = 2.7; aR.low.rotation.x = 0.3; aR.top.rotation.z = 0.2 + Math.sin(waveT * 11) * 0.35; }
       body.position.y += (y - body.position.y) * Math.min(1, dt * 24); tilt.rotation.z = leanZ;
       if (flop) { flopA -= dt * (air ? Math.min(11, 3 + speed * 0.8) : 0); if (!air) { const want = Math.round((flopA - 1.45) / 6.283) * 6.283 + 1.45, w2 = Math.round((flopA + 1.45) / 6.283) * 6.283 - 1.45; flopA += ((Math.abs(want - flopA) < Math.abs(w2 - flopA) ? want : w2) - flopA) * Math.min(1, dt * 9); } flopY += ((air ? 0 : 0.62) - flopY) * Math.min(1, dt * 12); tilt.rotation.x = flopA; tilt.position.set(0, 0.85 - Math.cos(flopA) * 0.85 - flopY, -Math.sin(flopA) * 0.85); }
-      else { if (flopA || flopY) { flopA = Math.atan2(Math.sin(flopA), Math.cos(flopA)); tilt.rotation.x = flopA; flopA = flopY = 0; } bonkT = bonk ? 1 : Math.max(0, bonkT - dt * 5); tilt.position.multiplyScalar(Math.exp(-dt * 12)); tilt.rotation.x += ((bonk ? -1.0 : lean) - tilt.rotation.x) * (bonk ? Math.min(1, dt * 26) : slow); }
+      else { if (flopA || flopY) { flopA = Math.atan2(Math.sin(flopA), Math.cos(flopA)); tilt.rotation.x = flopA; flopA = flopY = 0; } bonkT = bonk ? 1 : Math.max(0, bonkT - dt * 5); tilt.position.multiplyScalar(Math.exp(-dt * 12)); if (o.pose && POSE[o.pose]?.up) tilt.position.set(0, POSE[o.pose].up + Math.sin(T * 2.2) * 0.08, 0.85); tilt.rotation.x += ((bonk ? -1.0 : lean) - tilt.rotation.x) * (bonk ? Math.min(1, dt * 26) : slow); }
       if (SUITS[on].fx === 'disco') { hue.setHSL((T * 0.25) % 1, 0.85, 0.6); suit.color.copy(hue); visor.color.setHSL((T * 0.25 + 0.5) % 1, 0.9, 0.6); } else if (SUITS[on].fx === 'stars') { suit.emissive.setHSL(0.72 + Math.sin(T) * 0.08, 0.8, 0.12 + Math.sin(T * 2.3) * 0.05); } else if (suit.emissive.r + suit.emissive.b) suit.emissive.set(0);
        to(chest, cy, slow, 'y'); to(chest, cz, slow, 'z'); to(head, flop ? 0 : bonk ? -0.5 : look * 0.6 - lean * 0.7, mix); to(head, -cy * 0.8 + Math.sin(T * 0.37) * 0.22 * still * (sit || dance ? 0 : 1), slow, 'y'); to(head, hz, slow, 'z'); const q = 1 - squash * 0.08; body.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q));
       if (!!o.box !== !!box) { if (o.box) { box = makeBox(); g.add(box); } else { box.removeFromParent(); box = null; } tilt.visible = !box; }

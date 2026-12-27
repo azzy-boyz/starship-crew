@@ -17,6 +17,7 @@ export const LIST = [
   ['base', 'Build your own base', 1, 15, 'base'], ['placed', 'Put 20 things in your base', 20, 20, 'placed'], ['cosy', 'Make your base wonderful', 4, 40, 'cosy', 1], ['parcel', 'Open 10 parcels', 10, 25, 'parcel'], ['visit', 'Visit a friend\'s base', 1, 15, 'visit'], ['heart', 'Get a heart for your base', 1, 15, 'hearts'],
   ['giant', 'Help beat a giant', 1, 30, 'giant'], ['giant5', 'Help beat 5 giants', 5, 60, 'giant'], ['headbonk', 'Bonk a giant on the head', 1, 20, 'headbonk'],
   ['petgot', 'Get a pet', 1, 15, 'petgot'], ['petall', 'Get 4 different pets', 4, 50, 'petgot'], ['petlevel', 'Raise a pet to level 5', 5, 30, 'petlevel', 1], ['petride', 'Ride your pet', 1, 12, 'petride'], ['petdig', 'Let your pet dig up 10 treasures', 10, 25, 'petdig'],
+  ['photo', 'Take 5 photos', 5, 12, 'photo'], ['photosilly', 'Take a silly photo with a filter, sticker or frame', 1, 10, 'photosilly'], ['photopals', 'Take a photo with a friend', 1, 20, 'photopals'],
   ['boxes', 'Look under 12 cardboard boxes', 12, 10, 'boxes'],
 ];
 export function setupMischief(game) { G = game; G.save.fun ||= {}; G.save.did ||= {}; }

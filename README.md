@@ -24,6 +24,8 @@ Out in open space the ship goes on **crew missions**. One person flies, others f
 
 **Pets.** Every world has its own creatures. Pat one three times and it comes with you, or open the map, choose Pets and take a Fluffernut home. Pets fight troublemakers, dig up treasure, find chests and grow by helping you. From level 3 you can ride them.
 
+**Photo mode.** Press P, or open the map and choose Photo mode. Pick a pose, a filter, stickers for everybody's head and a frame, then save the picture. Friends close by can be asked to pose with you. Pictures stay on your own device.
+
 **Team battles** are three against three in the Splat Stadium, a floating arena high above Wobbleton. Capture the flag, play paintball, or paint more of the floor than the other team. Robots fill any empty places, and friends can join while a battle is on.
 
 **Imposter** is for one to eight players. One of the crew is a gremlin in disguise, who shuts people in cardboard boxes and breaks things. Everyone else does small jobs around the ship, talks it over in meetings and votes. Robots join in until there are seven, so you can also play alone, on either side.
