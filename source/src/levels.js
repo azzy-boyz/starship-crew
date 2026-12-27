@@ -23,7 +23,7 @@ export function setupLevels(game) {
 export const levelNow = () => G?.save.level?.n || 1;
 const at = (n) => [['suit', SUITS], ['board', BOARDS], ['gun', GUNS]].flatMap(([k, l]) => l.map((q, i) => ({ k, i, n: q.n, l: q.lvl })).filter((q) => q.l === n)), WHAT = { suit: 'suit', board: 'hoverboard', gun: 'zapper' };
 export function gain(n) {
-  const s = G.save.level; if (!(n > 0) || s.n >= TOP) return; s.xp += n; let up = false; while (s.n < TOP && s.xp >= need(s.n)) { s.xp -= need(s.n); s.n++; up = true; const got = at(s.n); if (!got.length) G.save.dust += 20; wait.push([got.length ? `Level ${s.n}! You unlocked the ${got.map((q) => `${q.n} ${WHAT[q.k]}`).join(' and the ')}.` : `Level ${s.n}! +20 stardust`, 1]); } G.store(); if (up) G.sendProfile(); draw();
+  const s = G.save.level; G.pets?.xp(n * 0.3); if (!(n > 0) || s.n >= TOP) return; s.xp += n; let up = false; while (s.n < TOP && s.xp >= need(s.n)) { s.xp -= need(s.n); s.n++; up = true; const got = at(s.n); if (!got.length) G.save.dust += 20; wait.push([got.length ? `Level ${s.n}! You unlocked the ${got.map((q) => `${q.n} ${WHAT[q.k]}`).join(' and the ')}.` : `Level ${s.n}! +20 stardust`, 1]); } G.store(); if (up) G.sendProfile(); draw();
 }
 function did(k, by) { tally(k, (n) => n + by); } function best(k, v) { tally(k, (n) => Math.max(n, Math.floor(v)), 1); }
 function tally(k, f, one = 0) {

@@ -4,6 +4,7 @@ import { Lit } from './detail.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paint, cone, cyl, ball, box } from './land.js';
 import { polish } from './fx.js';
+import { mount } from './petshape.js';
 
 const torus = (r, t, a = 6, b = 18) => new THREE.TorusGeometry(r, t, a, b), both = (f) => [-1, 1].flatMap(f), ring = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * Math.PI * 2, i));
 const spike = (c, at, r = 0.06, h = 0.18, rot = [0, 0, 0]) => paint(cone(r, h, 5), c, 1.05, at, rot);
@@ -48,6 +49,8 @@ export const BOARDS = [
   { n: 'Flying shark', t: 'It is friendly. Mostly.', speed: 1.36, jump: 1.25, trail: '#6fc8ff', lvl: 8, g: () => [paint(ball(1, 2), '#5f86b8', 1.05, [0, 0, 0], null, [0.28, 0.2, 1.05]), paint(ball(1, 2), '#e8f0f8', 1.05, [0, -0.045, -0.04], null, [0.25, 0.18, 0.98]), paint(cone(0.14, 0.36, 4), '#5f86b8', 1, [0, -0.02, 1.12], [0.9, 0, 0], [0.25, 1, 1]), ...both((k) => [paint(cone(0.16, 0.5, 4), '#4a6f9c', 1, [k * 0.42, -0.04, 0.02], [0, 0, -k * 1.75], [1, 1, 0.3]), paint(ball(0.045, 1), '#1a1030', 1, [k * 0.19, 0.05, -0.74])]), ...ring(7, (a, i) => paint(cone(0.025, 0.07, 4), '#ffffff', 1.2, [(i - 3) * 0.055, -0.1, -0.86 + Math.abs(i - 3) * 0.035], [Math.PI, 0, 0]))] },
   { n: 'Baby dragon', t: 'Leaves a trail of tiny flames.', speed: 1.4, jump: 1.4, trail: '#ff7a3a', lvl: 15, g: () => [paint(ball(1, 2), '#d8344a', 1.05, [0, 0, 0.1], null, [0.27, 0.19, 0.85]), paint(ball(0.23, 2), '#d8344a', 1.1, [0, 0.16, -0.9], null, [0.9, 0.85, 1.15]), ...both((k) => [paint(cone(0.045, 0.22, 6), '#ffe9b0', 1.1, [k * 0.1, 0.38, -0.8], [0.6, 0, -k * 0.2]), paint(ball(0.05, 1), '#ffffff', 1.2, [k * 0.14, 0.23, -1.05]), paint(ball(0.026, 1), '#1a1030', 1, [k * 0.15, 0.235, -1.095]), ...[0, 1, 2].map((i) => paint(cone(0.15, 0.85 - i * 0.15, 3), i % 2 ? '#ff7a3a' : '#ffb04a', 1.1, [k * (0.5 + i * 0.03), 0.06, -0.25 + i * 0.26], [0, k * i * 0.25, -k * 1.45], [1, 1, 0.2]))]), paint(cone(0.12, 0.6, 7), '#d8344a', 1, [0, 0.02, 1.12], [1.5, 0, 0]), paint(cone(0.13, 0.2, 4), '#ffb04a', 1.2, [0, 0.03, 1.45], [1.57, 0, 0], [1, 1, 0.4])] },
   { n: 'Flying saucer', t: 'Borrowed. The owners might want it back.', speed: 1.5, jump: 1.6, trail: '#7dffb0', lvl: 22, g: () => [paint(ball(1, 3), '#c8d0e8', 1.1, [0, 0, 0], null, [0.88, 0.17, 0.88]), paint(cyl(0.5, 0.62, 0.1, 20), '#7a5ad8', 1.1, [0, 0.13, 0]), paint(cyl(0.45, 0.45, 0.03, 20), '#7dffb0', 1.4, [0, 0.19, 0]), ...ring(10, (a, i) => paint(ball(0.07, 1), ['#ff5f7a', '#ffe06a', '#6fd8ff', '#7dffb0', '#ff8fe0'][i % 5], 1.5, [Math.cos(a) * 0.74, 0.07, Math.sin(a) * 0.74])), paint(cone(0.3, 0.22, 16), '#7dffb0', 1.4, [0, -0.22, 0])] },
+  // pets, when you ride on them. These are not in the shop
+  ...['#fff4e0', '#7dffc8', '#ffb04a', '#8ff0ff', '#d79aff', '#8fffd0'].map((trail, i) => ({ n: 'Pet', pet: 1, speed: 1, jump: 1, trail, g: () => mount(i) })),
 ];
 // rate: seconds between shots. n and wide: how many shots and how spread out. up: gravity. hop: bounces. blast: size of the bang. kick: how hard things are knocked
 export const GUNS = [

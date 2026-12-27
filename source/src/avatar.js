@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Lit } from './detail.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { polish } from './fx.js';
-import { SUITS, wear } from './gear.js';
+import { SUITS, BOARDS, wear } from './gear.js';
 
 const G = {}, rb = (w, h, d, r = 0.05, taper = 1) => { const k = [w, h, d, r, taper].join(); if (!G[k]) { const g = (G[k] = new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2))), a = g.attributes.position; if (taper !== 1) { for (let i = 0; i < a.count; i++) { const t = 1 + (taper - 1) * (0.5 - a.getY(i) / h); a.setX(i, a.getX(i) * t); a.setZ(i, a.getZ(i) * t); } g.computeVertexNormals(); } g.userData.keep = true; } return G[k]; };
 const once = (k, f) => { if (!G[k]) { G[k] = f(); G[k].userData.keep = true; } return G[k]; };
@@ -21,7 +21,7 @@ export function makeZapper(level = 0) {
 export function makeBoard(color) {
   const g = new THREE.Group(), top = new THREE.Mesh(rb(0.5, 0.08, 1.7, 0.04), polish(new Lit({ color }))), glow = new THREE.Mesh(rb(0.38, 0.05, 1.45, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color('#8fe3ff').multiplyScalar(1.6) })); glow.position.y = -0.05; g.add(top, glow);
   const stripe = new THREE.Mesh(rb(0.12, 0.02, 1.5, 0.008), new Lit({ color: '#ffffff' })); stripe.position.y = 0.045; g.add(stripe); g.userData.paint = top.material; const plain = [...g.children]; let toy = null;
-  g.userData.kind = (i) => { toy?.removeFromParent(); toy = wear('board', i); plain.forEach((o) => { o.visible = !toy; }); if (toy) g.add(toy); }; return g;
+  g.userData.kind = (i) => { g.userData.pet = !!BOARDS[i]?.pet; toy?.removeFromParent(); toy = wear('board', i); plain.forEach((o) => { o.visible = !toy; }); if (toy) g.add(toy); }; return g;
 }
 // Bit, the little companion drone.
 export function makeBit() {
@@ -59,6 +59,7 @@ export function makeAvatar(look = 0) {
       T += dt; const { air, look = 0, sit, board: ride, aim: aims, dance, jet, flop, bonk, duck } = o, aim = aims && !flop && !bonk, run = Math.max(0, Math.min(1, (speed - 4.6) / 2.6)), k = Math.min(1, speed / 3), mix = 1 - Math.exp(-dt * 13), slow = 1 - Math.exp(-dt * 7);
       ph += dt * (4.6 + speed * 1.15) * (speed > 0.2 ? 1 : 0); const S = Math.sin(ph), C = Math.cos(ph), still = 1 - k;
       if (air0 && !air) squash = 1; air0 = air; squash = Math.max(0, squash - dt * 4.5); const turn = yaw0 === null ? 0 : Math.atan2(Math.sin(g.rotation.y - yaw0), Math.cos(g.rotation.y - yaw0)) / Math.max(dt, 0.001); yaw0 = g.rotation.y; leanZ += (Math.max(-0.4, Math.min(0.4, turn * 0.05 * k * (ride ? 2 : 1))) - leanZ) * slow;
+      if (lL.top.rotation.z && !(ride && board.userData.pet)) lL.top.rotation.z = lR.top.rotation.z = 0;
       zap.visible = !!aim && !sit; board.visible = !!ride && !sit; flames.forEach((f, i) => { f.visible = !!jet; f.scale.y = 0.7 + Math.sin(T * 40 + i * 2) * 0.3; });
       let y = 0, lean = 0, cy = 0, cz = 0, hz = 0;
       if (flop) { const w = 0.35 + Math.min(1.2, speed * 0.12), f = (k) => Math.sin(T * (7 + k * 1.7) + k * 2) * w; to(aL.top, 1.4 + f(1), mix); to(aR.top, 1.2 + f(2), mix); to(aL.low, 0.4 + f(3) * 0.5, mix); to(aR.low, 0.4 + f(4) * 0.5, mix); to(aL.top, -0.9 + f(2) * 0.5, mix, 'z'); to(aR.top, 0.9 + f(5) * 0.5, mix, 'z'); to(lL.top, 0.2 + f(3), mix); to(lR.top, 0.1 + f(1), mix); to(lL.low, -0.6 + f(5) * 0.4, mix); to(lR.low, -0.5 + f(2) * 0.4, mix); hz = f(4) * 0.5; }
@@ -67,7 +68,7 @@ export function makeAvatar(look = 0) {
       else if (dance) { const b = T * 7.4, s1 = Math.sin(b / 2), m = Math.floor(T / 3.4) % 3; y = Math.abs(Math.sin(b / 2)) * 0.09 - 0.04; cy = s1 * 0.35; cz = s1 * 0.12; hz = -s1 * 0.2;
         to(lL.top, 0.25 + s1 * 0.3, mix); to(lR.top, 0.25 - s1 * 0.3, mix); to(lL.low, -0.45 - s1 * 0.3, mix); to(lR.low, -0.45 + s1 * 0.3, mix);
         if (m === 0) { to(aL.top, 2.5 + s1 * 0.4, mix); to(aR.top, 2.5 - s1 * 0.4, mix); to(aL.low, 0.4, mix); to(aR.low, 0.4, mix); } else if (m === 1) { to(aL.top, 1.2 + s1 * 0.8, mix); to(aR.top, 1.2 - s1 * 0.8, mix); to(aL.low, 1.4, mix); to(aR.low, 1.4, mix); } else { to(aL.top, s1 > 0 ? 2.8 : 0.3, mix); to(aR.top, s1 > 0 ? 0.3 : 2.8, mix); to(aL.low, 0.1, mix); to(aR.low, 0.1, mix); } to(aL.top, m === 1 ? 0 : -0.35, mix, 'z'); to(aR.top, m === 1 ? 0 : 0.35, mix, 'z'); }
-      else if (ride) { to(lL.top, 0.5, mix); to(lR.top, -0.25, mix); to(lL.low, -0.75, mix); to(lR.low, -0.45, mix); to(aL.top, 0.35 + Math.sin(T * 1.8) * 0.08, mix); to(aR.top, -0.3, mix); to(aL.low, 0.25, mix); to(aR.low, 0.3, mix); to(aL.top, -0.85, mix, 'z'); to(aR.top, 0.85, mix, 'z'); y = 0.2 + Math.sin(T * 3) * 0.03; cy = -0.7; lean = -0.12 * k; }
+      else if (ride) { to(lL.top, 0.5, mix); to(lR.top, -0.25, mix); to(lL.low, -0.75, mix); to(lR.low, -0.45, mix); to(aL.top, 0.35 + Math.sin(T * 1.8) * 0.08, mix); to(aR.top, -0.3, mix); to(aL.low, 0.25, mix); to(aR.low, 0.3, mix); to(aL.top, -0.85, mix, 'z'); to(aR.top, 0.85, mix, 'z'); y = 0.2 + Math.sin(T * 3) * 0.03; cy = -0.7; lean = -0.12 * k; const pet = board.userData.pet, hop = pet ? Math.abs(Math.sin(T * 9)) * 0.16 * k : 0; board.position.y = pet ? hop - 0.02 : 0.16; if (pet) { y = 0.42 + hop; cy = 0; lean = 0; to(lL.top, 1.1, 1); to(lR.top, 1.1, 1); to(lL.top, -0.75, 1, 'z'); to(lR.top, 0.75, 1, 'z'); to(lL.low, -1.2, 1); to(lR.low, -1.2, 1); to(aL.top, 0.9, mix); to(aR.top, 0.9, mix); to(aL.top, -0.1, mix, 'z'); to(aR.top, 0.1, mix, 'z'); } }
       else if (air) { to(lL.top, jet ? 0.15 : 0.95, mix); to(lR.top, jet ? -0.1 : 0.05, mix); to(lL.low, jet ? -0.3 : -1.15, mix); to(lR.low, -0.6, mix); to(aL.top, -0.35, mix); to(aR.top, 0.35, mix); to(aL.low, 0.5, mix); to(aR.low, 0.5, mix); to(aL.top, -0.75, mix, 'z'); to(aR.top, 0.75, mix, 'z'); lean = -0.1 - run * 0.15; }
       else {
         const A = 0.6 + run * 0.42; to(lL.top, S * A * k + run * 0.12, mix); to(lR.top, -S * A * k + run * 0.12, mix); to(lL.low, -(Math.max(0, C) * (0.95 + run * 0.75) + 0.08) * k, mix); to(lR.low, -(Math.max(0, -C) * (0.95 + run * 0.75) + 0.08) * k, mix);

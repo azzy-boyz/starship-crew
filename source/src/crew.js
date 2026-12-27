@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { makeAvatar } from './avatar.js';
 import { shadow } from './fx.js';
+import { BOARDS } from './gear.js';
 import { net, sendMe, sendCrew, visit, tidyCode, showCode, REALMS, REALM_MAX, realmCount, joinRealm, mute, isFriend, canAsk, answerAsk, quiet, report, LOCS } from './net.js';
 
 export const EMOTES = ['Hello!', 'Follow me!', 'Look at this!', 'Nice!', 'Wait for me!', 'Ready to go?'];
@@ -25,9 +26,9 @@ const dress = (av, p) => { av.setSuit(p.suit); av.setBoard(p.board || 0); av.set
 const tagText = (p) => (p.level ? `Lv ${p.level}  ${p.name}` : p.name);
 export function addOther(p, parent) {
   const old = others.get(p.id);
-  if (old) { dress(old.av, p); if (old.name !== p.name || old.level !== p.level) { drop(old.tag); old.name = p.name; old.level = p.level; old.tag = label(tagText(p)); old.tag.position.y = 2.02; old.av.group.add(old.tag); } return; }
+  if (old) { dress(old.av, p); old.pet = p.pet; old.pr = !!BOARDS[p.board]?.pet; if (old.name !== p.name || old.level !== p.level) { drop(old.tag); old.name = p.name; old.level = p.level; old.tag = label(tagText(p)); old.tag.position.y = 2.02; old.av.group.add(old.tag); } return; }
   const av = makeAvatar(p.suit), tag = label(tagText(p)); tag.position.y = 2.02; av.group.add(tag); av.group.visible = false; parent.add(av.group);
-  dress(av, p); others.set(p.id, { av, tag, name: p.name, level: p.level, buf: [], pos: av.group.position, speed: 0, face: 0, look: 0, flags: 0 });
+  dress(av, p); others.set(p.id, { av, tag, name: p.name, level: p.level, pet: p.pet, pr: !!BOARDS[p.board]?.pet, buf: [], pos: av.group.position, speed: 0, face: 0, look: 0, flags: 0 });
 }
 export function removeOther(id) {
   const o = others.get(id); if (!o) return; drop(o.tag); drop(o.bubble); o.av.group.removeFromParent();
